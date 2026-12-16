@@ -107,6 +107,7 @@ fn read_token(fragment: &str) -> Option<String> {
 fn overlay_script(site_key: &str, palette: &Palette) -> String {
     let json = |s: &str| serde_json::to_string(s).unwrap_or_else(|_| "\"\"".into());
     OVERLAY_JS
+        .replace("__LOGIN_HOST__", &json(crate::beanfun::LOGIN_HOST))
         .replace("__SITE_KEY__", &json(site_key))
         .replace("__BG__", &json(&palette.bg))
         .replace("__TEXT__", &json(&palette.text))
@@ -123,7 +124,7 @@ fn overlay_script(site_key: &str, palette: &Palette) -> String {
 /// window and scaled down to fit. It is only ever visible while the challenge
 /// is open, because reCAPTCHA hides its container otherwise.
 const OVERLAY_JS: &str = r##"(() => {
-  if (location.hostname !== "login.games.gamania.com") return;
+  if (location.hostname !== __LOGIN_HOST__) return;
   try { Object.defineProperty(navigator, "webdriver", { get: () => false }); } catch (e) {}
   const SITE_KEY = __SITE_KEY__;
   const C = { bg: __BG__, text: __TEXT__ };

@@ -60,12 +60,36 @@ fn clip(s: &str, chars: usize) -> String {
 // beanfun moved to games.gamania.com (2026-12-16). The old hosts still answer,
 // but a key issued on the old portal is returned to the old `return.aspx`,
 // which cannot look up what the new login system issued — so every step stays
-// on the new hosts, start to finish.
-const LOGIN_BASE: &str = "https://login.games.gamania.com/";
-const LOGIN_ORIGIN: &str = "https://login.games.gamania.com";
-const PORTAL_BASE: &str = "https://tw.games.gamania.com/";
+// on the new hosts, start to finish. Every beanfun address in the app is
+// derived from this one domain; the next move is a one-line change.
+macro_rules! site {
+    () => {
+        "games.gamania.com"
+    };
+}
+
+/// The domain every beanfun host lives under.
+pub(crate) const SITE_DOMAIN: &str = site!();
+/// The login page's host.
+pub(crate) const LOGIN_HOST: &str = concat!("login.", site!());
+const LOGIN_BASE: &str = concat!("https://login.", site!(), "/");
+const LOGIN_ORIGIN: &str = concat!("https://login.", site!());
+/// The portal — beanfun's home page, and where the game zone lives.
+pub(crate) const PORTAL_BASE: &str = concat!("https://tw.", site!(), "/");
 /// The SSO checkpoint, formerly `tw.newlogin.beanfun.com`.
-const AUTH_BASE: &str = "https://auth.games.gamania.com/";
+const AUTH_BASE: &str = concat!("https://auth.", site!(), "/");
+
+/// Where beanfun's login state is spread across. Clearing old state and
+/// collecting new state both ask these.
+pub(crate) const SESSION_COOKIE_URLS: &[&str] = &[PORTAL_BASE, LOGIN_BASE, AUTH_BASE];
+
+/// Whether `host` (or a cookie domain, leading dot or not) is beanfun's own:
+/// [`SITE_DOMAIN`] or a host under it. The rest of `gamania.com` is not —
+/// GamaPass lives there, and its cookies say nothing about beanfun.
+pub(crate) fn is_site_host(host: &str) -> bool {
+    let h = host.trim_start_matches('.').to_ascii_lowercase();
+    h == SITE_DOMAIN || h.strip_suffix(SITE_DOMAIN).is_some_and(|rest| rest.ends_with('.'))
+}
 const SERVICE_CODE: &str = "610074";
 const SERVICE_REGION: &str = "T9";
 
@@ -345,7 +369,8 @@ pub async fn complete_login(
 /// `tw.beanfun.com` sits next to the real one on `.beanfun.com`, neither
 /// replacing the other, and beanfun — handed both — treats the visitor as
 /// signed out. That stayed behind in the browser's shared folder and broke
-/// every later login's browser too, QR included (v2.4.0).
+/// every later login's browser too, QR included (v2.4.0, while beanfun still
+/// lived on beanfun.com).
 pub fn adopt_cookies(
     store: &Arc<CookieStoreMutex>,
     cookies: &[(String, String)],
@@ -1295,8 +1320,8 @@ mod adopt_tests {
     fn adopted_cookies_keep_their_domains() {
         let (_, store) = build_client_with_store().unwrap();
         adopt_cookies(&store, &[
-            ("bfUID=a; Path=/; Domain=beanfun.com; Secure; HttpOnly".into(), "https://beanfun.com/".into()),
-            ("GamaLoginSession=b; Path=/; Secure".into(), "https://login.beanfun.com/".into()),
+            ("bfUID=a; Path=/; Domain=games.gamania.com; Secure; HttpOnly".into(), "https://games.gamania.com/".into()),
+            ("GamaLoginSession=b; Path=/; Secure".into(), "https://login.games.gamania.com/".into()),
         ])
         .unwrap();
 
@@ -1307,9 +1332,42 @@ mod adopt_tests {
             names.sort();
             names
         };
-        assert_eq!(names("https://tw.beanfun.com/"), ["bfUID"]);
-        assert_eq!(names("https://tw.newlogin.beanfun.com/"), ["bfUID"]);
-        assert_eq!(names("https://login.beanfun.com/"), ["GamaLoginSession", "bfUID"]);
+        assert_eq!(names(PORTAL_BASE), ["bfUID"]);
+        assert_eq!(names(AUTH_BASE), ["bfUID"]);
+        assert_eq!(names(LOGIN_BASE), ["GamaLoginSession", "bfUID"]);
+    }
+
+    #[test]
+    fn site_hosts_are_beanfuns_own() {
+        assert!(is_site_host("games.gamania.com"));
+        assert!(is_site_host("tw.games.gamania.com"));
+        assert!(is_site_host("login.games.gamania.com"));
+        assert!(is_site_host(".games.gamania.com"));
+        assert!(is_site_host("TW.Games.Gamania.com"));
+    }
+
+    #[test]
+    fn other_hosts_are_not_beanfuns() {
+        // GamaPass 的網域與 beanfun 搬家前的網域都不算。
+        assert!(!is_site_host("gamania.com"));
+        assert!(!is_site_host("accounts.gamania.com"));
+        assert!(!is_site_host("beanfun.com"));
+        assert!(!is_site_host("tw.beanfun.com"));
+        assert!(!is_site_host("example.com"));
+        // 前綴湊出來的相似網域不算 beanfun 的子網域
+        assert!(!is_site_host("notgames.gamania.com"));
+        assert!(!is_site_host("games.gamania.com.evil.net"));
+    }
+
+    /// 每個網址都從同一個網域推出來，而且都是 beanfun 自己的。
+    #[test]
+    fn every_address_is_on_the_site() {
+        for url in SESSION_COOKIE_URLS {
+            let host = reqwest::Url::parse(url).unwrap().host_str().unwrap().to_owned();
+            assert!(is_site_host(&host), "{url}");
+        }
+        assert!(is_site_host(LOGIN_HOST));
+        assert!(LOGIN_BASE.contains(LOGIN_HOST) && LOGIN_ORIGIN.contains(LOGIN_HOST));
     }
 }
 

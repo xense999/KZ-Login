@@ -66,14 +66,17 @@ const KEEP_AWAKE_FEATURE: &str = "CalculateNativeWinOcclusion";
 /// Left over from the previous login, these would let the portal short-cut
 /// this one. Gamania's own cookies are deliberately not on the list — they are
 /// what makes it remember the device.
-const STALE_COOKIE_URLS: &[&str] = browser::SESSION_COOKIE_URLS;
+const STALE_COOKIE_URLS: &[&str] = crate::beanfun::SESSION_COOKIE_URLS;
 
 /// Where the finished login leaves its cookies.
 const HARVEST_URLS: &[&str] = STALE_COOKIE_URLS;
 
 /// beanfun's login host — the one the window starts on, and the one the
 /// GamaPass round trip comes back to.
-const LOGIN_HOST: &str = "login.games.gamania.com";
+const LOGIN_HOST: &str = crate::beanfun::LOGIN_HOST;
+
+/// Gamania's own sign-in host: the only one the credentials are ever typed into.
+const GAMANIA_HOST: &str = "accounts.gamania.com";
 
 /// The cookie that *is* the login.
 const TOKEN_COOKIE: &str = "bfWebToken";
@@ -206,7 +209,7 @@ pub async fn wait_for_login<R: Runtime>(
     show_off_screen(&window);
     // 資料夾是重用的，上一次登入的 token 可能還在裡面；清除是盡力而為、而且是
     // 非同步的，所以先記下它，之後只認「不是這一顆」的 token。
-    let stale_token = HARVEST_URLS.iter().find_map(|url| read_token(&window, url)).map(|(token, _)| token);
+    let stale_token = find_token(&window).map(|(token, _)| token);
     browser::seed_and_navigate(&window, jar, STALE_COOKIE_URLS, url)?;
 
     let started = Instant::now();
@@ -215,7 +218,8 @@ pub async fn wait_for_login<R: Runtime>(
     let mut password_sent = false;
     let mut nickname: Option<String> = None;
     let mut trail: Vec<String> = Vec::new();
-    let mut last_url = String::new();
+    let mut last_place = String::new();
+    let mut text_printed_for = String::new();
     let outcome = loop {
         if started.elapsed() >= TIMEOUT || ticket != self::ticket() {
             break Outcome::Cancelled;
@@ -225,33 +229,8 @@ pub async fn wait_for_login<R: Runtime>(
             break Outcome::Cancelled;
         };
         if last_ask.elapsed() >= ASK_EVERY {
-            // The script stays silent on hosts it does not run on, so the window's
-            // own address is the only trace of where an unfamiliar flow went.
-            // Query and fragment are left out: they can carry tokens.
             if let Ok(url) = window.url() {
-                let here = format!("{}{}", url.host_str().unwrap_or(""), url.path());
-                if here != last_url {
-                    eprintln!("[gamapass] url {here}");
-                    last_url = here;
-                }
-                let known = matches!(url.host_str(), Some(LOGIN_HOST | "accounts.gamania.com"));
-                if !known {
-                    let window = window.clone();
-                    let text = tauri::async_runtime::spawn_blocking(move || {
-                        browser::eval_json(
-                            &window,
-                            "document.body ? document.body.innerText.replace(/\\s+/g, ' ').trim().slice(0, 400) : ''",
-                        )
-                    })
-                    .await;
-                    if let Ok(Some(text)) = text {
-                        let line = format!("{}{} | text {text}", url.host_str().unwrap_or(""), url.path());
-                        if !trail.contains(&line) {
-                            eprintln!("[gamapass] {line}");
-                            trail.push(line);
-                        }
-                    }
-                }
+                print_where(&window, &url, &mut last_place, &mut text_printed_for).await;
             }
             // 兩個都是同步等主執行緒的回呼（頁面正在換的時候會等到逾時），放到
             // 阻塞用的執行緒去，別佔著 runtime 的 worker。
@@ -438,6 +417,50 @@ fn ask<R: Runtime>(window: &WebviewWindow<R>) -> Option<Report> {
     serde_json::from_str::<Option<Report>>(&json).ok().flatten()
 }
 
+/// Print where the window has got to, for the dev console: the script stays
+/// silent on hosts it does not run on, so this is the only trace of where an
+/// unfamiliar flow went. Query and fragment are left out — they can carry
+/// tokens.
+///
+/// On a host that is neither the script's nor beanfun's own, the page's text
+/// is printed once as well: that is where a redesign shows up as an error
+/// page nobody sees. beanfun's own pages are skipped because a signed-in
+/// portal shows the account unmasked.
+async fn print_where<R: Runtime>(
+    window: &WebviewWindow<R>,
+    url: &Url,
+    last_place: &mut String,
+    text_printed_for: &mut String,
+) {
+    let host = url.host_str().unwrap_or("");
+    let place = format!("{host}{}", url.path());
+    if place != *last_place {
+        eprintln!("[gamapass] url {place}");
+        *last_place = place.clone();
+    }
+    let unfamiliar = host != GAMANIA_HOST && !crate::beanfun::is_site_host(host);
+    if !unfamiliar || *text_printed_for == place {
+        return;
+    }
+    let text = {
+        let window = window.clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            browser::eval_json(
+                &window,
+                "document.body ? document.body.innerText.replace(/\\s+/g, ' ').trim().slice(0, 400) : ''",
+            )
+        })
+        .await
+    };
+    // Still loading reads as an empty string; ask again next time.
+    let Ok(Some(text)) = text else { return };
+    if text == "\"\"" {
+        return;
+    }
+    eprintln!("[gamapass] {place} | text {text}");
+    *text_printed_for = place;
+}
+
 /// The script the window runs on every document it loads. It runs on two hosts:
 /// beanfun's login page, where it only presses the GamaPass button, and
 /// Gamania's own, where the credentials go. Anywhere else it returns at once —
@@ -450,6 +473,7 @@ fn init_script(fill: &Fill) -> String {
     AUTOFILL_JS
         .replace("__FRESH__", if fill.fresh { "true" } else { "false" })
         .replace("__LOGIN_HOST__", &json(LOGIN_HOST))
+        .replace("__GAMANIA_HOST__", &json(GAMANIA_HOST))
         .split("__ACCOUNT__")
         .map(|part| part.replace("__PASSWORD__", &password))
         .collect::<Vec<_>>()
@@ -471,7 +495,7 @@ fn init_script(fill: &Fill) -> String {
 /// does not recognise, it reports as `user` and leaves alone.
 const AUTOFILL_JS: &str = r##"(() => {
   const ON_BEANFUN = location.hostname === __LOGIN_HOST__;
-  const ON_GAMANIA = location.hostname === "accounts.gamania.com";
+  const ON_GAMANIA = location.hostname === __GAMANIA_HOST__;
   if (!ON_BEANFUN && !ON_GAMANIA) return;
 
   const ACC = __ACCOUNT__;
@@ -940,9 +964,9 @@ fn harvest<R: Runtime>(
     window: &WebviewWindow<R>,
     stale: Option<&str>,
 ) -> Option<(String, Vec<browser::SeenCookie>)> {
-    // Which host the token lands on moved with beanfun's domain, so each is
-    // asked in turn until one has it.
-    let (token, first) = HARVEST_URLS.iter().find_map(|url| read_token(window, url))?;
+    // 讀 cookie 是同步等一個跑在主執行緒的回呼；還沒成功時多半在第一個網址就
+    // 問完了（token 通常在 portal 上），成功的那一次才把每個網址都讀一遍。
+    let (token, first) = find_token(window)?;
     if stale == Some(token.as_str()) {
         return None;
     }
@@ -950,7 +974,7 @@ fn harvest<R: Runtime>(
     let mut all = first;
     for url in HARVEST_URLS {
         let Ok(cookies) = browser::read_cookies(window, url) else { continue };
-        // 同一顆 cookie 會在好幾個網址底下都被列出來（`.beanfun.com` 的那些）；
+        // 同一顆 cookie 會在好幾個網址底下都被列出來（掛在 beanfun 網域本身的那些）；
         // 同名但住在不同網域的則是不同的 cookie，兩顆都要。
         for cookie in cookies {
             let known = all.iter().any(|c| (&c.name, &c.domain, &c.path) == (&cookie.name, &cookie.domain, &cookie.path));
@@ -960,6 +984,12 @@ fn harvest<R: Runtime>(
         }
     }
     Some((token, all))
+}
+
+/// The first token found among [`HARVEST_URLS`], with the cookies of the URL
+/// it was found under.
+fn find_token<R: Runtime>(window: &WebviewWindow<R>) -> Option<(String, Vec<browser::SeenCookie>)> {
+    HARVEST_URLS.iter().find_map(|url| read_token(window, url))
 }
 
 /// The token among the cookies of `url`, and those cookies.

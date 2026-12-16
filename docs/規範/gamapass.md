@@ -73,15 +73,11 @@ pub fn close_windows(app)   // 登入結束後收視窗；不算取消
 
 ## beanfun 搬到 `games.gamania.com`（2026-12-16 實機）
 
-症狀：GamaPass 登入一直轉圈圈。GamaPass 那邊的登入本身是成功的，選帳號、密碼加驗證碼都有走完，壞在回 beanfun 的那一段：
+症狀：GamaPass 登入一直轉圈圈。GamaPass 那邊的登入本身是成功的，選帳號、密碼加驗證碼都有走完，壞在回 beanfun 的那一段：從舊登入頁出發的登入，回程被送到新網域的 `ErrorHandler`（`參數(nonce)驗證失敗 AUCB001`）。腳本不在那個 host 上動作，所以既不放手、也等不到 token，只能等 10 分鐘逾時。
 
-1. 從 `login.beanfun.com` 出發的登入，回程被送到 `login.games.gamania.com/ErrorHandler`，畫面是 `參數(nonce)驗證失敗 AUCB001`。session 在舊 host、回程在新 host，nonce 對不上。
-2. 只把登入頁換成新 host、key 仍向舊入口 `tw.beanfun.com` 要的話，回程落在舊的 `return.aspx`，畫面是 `No such auth key and secret code`。key 是哪個入口發的，登完就送回哪個入口的 `return.aspx`，而舊入口查不到新登入系統發的東西。
-3. 只有 GamaPass 換到新網域的話，cookie 全部發在 `.games.gamania.com`，打舊網域的 OTP 會判成未登入（`SESSION_EXPIRED`）。
+修法是 beanfun 的每一個 host 一起換，見總表 `beanfun` 條的「新舊不可混用」。本模組不寫任何 beanfun 的 host：登入頁網址、登入 host、要清與要撈的 cookie 網址都向 `beanfun` 拿。
 
-所以 beanfun 的每一個 host 一起換：入口 `tw.games.gamania.com`、登入頁 `login.games.gamania.com`、SSO 檢查點 `auth.games.gamania.com`（取代 `tw.newlogin.beanfun.com`）。網址只寫在 `beanfun` 的 `LOGIN_BASE`／`PORTAL_BASE`／`AUTH_BASE` 與 `browser::SESSION_COOKIE_URLS`。舊 host 目前還有回應，但不能跟新的混用。
-
-腳本遇到不認得的 host 時不出聲，所以後端每一輪都把視窗的網址印出來（`[gamapass] url <host><path>`，不含 query，因為 query 可能帶 token）。停在不認得的 host 時，也會把頁面文字的前 400 字印出來。上面這三層都是靠這兩行找到的。
+找到原因靠的是下面「腳本走過的路」那條新加的兩種紀錄。
 
 ## 單一來源
 
@@ -110,6 +106,8 @@ pub fn close_windows(app)   // 登入結束後收視窗；不算取消
 - **暱稱有兩個來源**：選帳號頁那一列上寫著（穩定）；密碼登入之後，從對方頁面自己的狀態（pinia 的 `data` store）裡讀。後者是摸對方的內部結構，摸不到就算了——下次走選帳號那條時會補上，所以新增的帳號最慢第二次登入後才會顯示暱稱。**只在登入完成頁（`/finished`）讀**：在那之前（密碼剛送出、還在等驗證碼）頁面上的個人資料可能還是上一個帳號的，資料夾是重用的。暱稱讀到之後，腳本會等後端讀走（`__kzHeard`）才按會讓頁面離開的按鈕，最多等 2.5 秒。
 - **數「列」之前先去掉兩種不算數的**（2026-11-26 實機）：被另一列包在裡面的（對方改版後外層跟裡層都掛著 `role=button`，同一個帳號會被找到兩次）、以及已過期的。當時一個帳號被數成兩列，於是每次都「不猜、改走密碼」，而密碼登入每次都要雙重驗證——使用者看到的就是「每次都要驗證碼」。
 - **腳本走過的路會印出來**（`[gamapass] <網域><路徑> | <做了什麼>`，stderr，dev 才看得到）：每一頁、每一次按鈕、選帳號頁的列數與每一列的遮罩、對方要求驗證時框上的字。視窗在畫面外，對方改版時這是唯一的線索。不記密碼與驗證碼；帳號只記對方遮罩過的樣子。腳本在頁面離開前最後一拍做的事（例如點下帳號那一列）可能來不及回報。
+  - 腳本在它不動作的 host 上不出聲，所以後端另外印**視窗網址**：每次變動印一行（`[gamapass] url <host><path>`）。不含 query 與 fragment，因為那裡可能帶 token。（2026-12-16）
+  - 停在**既不是 GamaPass、也不是 beanfun 自己的 host** 時，把那一頁文字的前 400 字印一次（同一個網址只印一次）。對方改版時，沒人看得到的錯誤頁就是這樣找到的。beanfun 自己的頁面不印：登入後的入口會顯示沒遮罩的帳號。（2026-12-16）
 - 選帳號時，遮罩對得上的列**恰好一列**才點；兩列都對得上就不猜，改走密碼。★已知的殘餘風險：遮罩只露出國碼＋前三碼＋後兩碼，如果使用者有兩個號碼這幾碼都一樣，而要登的那個剛好被對方擠出清單（上限 5 組）或過期，剩下那一列會被誤認。對方的清單不給完整號碼，這邊沒有別的依據可比；發生的條件很窄，先記在這裡。
 - 視窗**不掛任何 capability**（零 IPC），同 `captcha`：載入的是外部網站，給它 IPC 等於把 app 的指令開放給那個頁面。腳本的回報由後端主動去問（`browser::eval_json`），驗證碼由後端 `eval` 進去。
 - 使用固定、可重用的獨立 WebView2 資料夾（app local data 底下的 `gamapass-webview`），不可與主視窗或 captcha 視窗共用。**刪掉這個資料夾＝對方忘記這台裝置。**

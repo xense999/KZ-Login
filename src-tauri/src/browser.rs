@@ -107,19 +107,13 @@ const DEFAULT_H: f64 = 720.0;
 const MIN_W: f64 = 720.0;
 const MIN_H: f64 = 480.0;
 
-/// beanfun 的登入態散在這三個網址底下。要清舊的、要撈新的，都是問這三個。
-/// 2026-12-16 起 beanfun 整個搬到 `games.gamania.com`（入口、登入頁、SSO 檢查點）。
-pub(crate) const SESSION_COOKIE_URLS: &[&str] = &[
-    "https://tw.games.gamania.com/",
-    "https://login.games.gamania.com/",
-    "https://auth.games.gamania.com/",
-];
+use crate::beanfun::{is_site_host, SESSION_COOKIE_URLS};
 
 /// 給 `GetCookies` 空網址＝儲存區裡每一顆，不分網域。換帳號整個清空時用。
 const EVERY_COOKIE: &[&str] = &[""];
 
 /// 瀏覽器開啟後與「+」新分頁的起始頁。
-const HOME_URL: &str = "https://tw.games.gamania.com/";
+const HOME_URL: &str = crate::beanfun::PORTAL_BASE;
 
 /// 把 WebView2 預設那條粗滾動條換成細的。純外觀，注進網頁只動 scrollbar 偽元素。
 /// 顏色配網頁而不是配 app 主題——它是網頁的滾動條，不該跟著 app 深淺色跑。
@@ -153,7 +147,7 @@ const THIN_SCROLLBAR_SCRIPT: &str = r#"
 struct WebviewCookie {
     name: String,
     value: String,
-    /// 已正規化：跨子網域的帶前導點（`.beanfun.com`），host-only 的不帶。
+    /// 已正規化：跨子網域的帶前導點（`.games.gamania.com`），host-only 的不帶。
     domain: String,
     path: String,
     secure: bool,
@@ -179,28 +173,15 @@ struct JarCookie {
     http_only: bool,
 }
 
-/// 只有這個網域底下的 cookie 有登入意義，用來判斷「這個 session 還帶不帶登入態」。
-/// **不是注入的過濾條件**——見 `select_for_injection`。
-/// 是 `games.gamania.com` 而不是整個 `gamania.com`：GamaPass（`accounts.gamania.com`）
-/// 的 cookie 不代表 beanfun 這邊登入了。
-const BEANFUN_DOMAIN: &str = "games.gamania.com";
-const BEANFUN_SUBDOMAIN_SUFFIX: &str = ".games.gamania.com";
-
 /// 注入的 cookie 給多久的有效期。給了到期時間才是 persistent cookie——session
 /// cookie 只活在建立它的那顆 webview 裡，其他分頁與網頁彈窗看不到。
 const INJECTED_COOKIE_TTL_SECS: f64 = 6.0 * 60.0 * 60.0;
 
-/// 這個網域是不是 beanfun 站台（本身或其子網域）。
-fn is_beanfun_domain(domain: &str) -> bool {
-    let d = domain.trim_start_matches('.').to_ascii_lowercase();
-    d == BEANFUN_DOMAIN || d.ends_with(BEANFUN_SUBDOMAIN_SUFFIX)
-}
-
 /// 把 jar 裡**每一顆** cookie 都轉成待注入的形式，並把網域正規化成 WebView2
 /// cookie manager 的形式：跨子網域的帶前導點、host-only 的不帶。前導點的有無決定
-/// cookie 會不會被送到 `tw.beanfun.com` 以外的子網域，所以不能一律加或一律去。
+/// cookie 會不會被送到 `tw.games.gamania.com` 以外的子網域，所以不能一律加或一律去。
 ///
-/// **刻意不按網域過濾**。原本只注 `beanfun.com` 底下的，結果網頁點出去的彈窗
+/// **刻意不按網域過濾**。原本只注 `games.gamania.com` 底下的，結果網頁點出去的彈窗
 /// （會走 gamania 的 SSO 或其他關聯網域）沒有登入態——被丟掉的正是那些 cookie。
 /// jar 裡的東西全都是登入流程中由伺服器發下來的，整批注入就等於「這顆 webview
 /// 自己登入過一次」，比我們自己挑要注哪些忠實得多。
@@ -225,7 +206,7 @@ fn select_for_injection(jar: &[JarCookie]) -> Vec<WebviewCookie> {
 
 /// 這顆 cookie 必須讓網頁的 JS 用 `document.cookie` 讀得到，注入時不能帶 HttpOnly。
 ///
-/// `tw.newlogin.beanfun.com/checkin_step2.aspx`（活動頁與網頁版遊戲啟動的 SSO 檢查
+/// `auth.games.gamania.com/checkin_step2.aspx`（活動頁與網頁版遊戲啟動的 SSO 檢查
 /// 點）裡的 `DealWebToken()` 是這樣認登入的：
 ///
 /// ```js
@@ -234,7 +215,7 @@ fn select_for_injection(jar: &[JarCookie]) -> Vec<WebviewCookie> {
 /// ```
 ///
 /// 我們的 jar 收到的 `bfWebToken` 帶著 HttpOnly，照抄注進去 JS 就讀不到，SSO 一律
-/// 被 `GotoLoginPage()` 打回 `login.beanfun.com` 的掃碼登入頁。真瀏覽器登入後這顆
+/// 被 `GotoLoginPage()` 打回 `login.games.gamania.com` 的掃碼登入頁。真瀏覽器登入後這顆
 /// 讀得到（否則官方自己的活動頁 SSO 也會壞），所以拿掉 HttpOnly 才是還原真實登入
 /// 態，不是放寬。HttpOnly 只管 JS 能不能讀，送不送出這顆 cookie 與它無關。
 fn is_js_readable_cookie(name: &str) -> bool {
@@ -783,9 +764,11 @@ pub fn open<R: Runtime>(
     close_all(app);
 
     // 沒有一顆 beanfun cookie＝這個 session 已經不帶登入態，開下去只會停在未登入
-    // 首頁。先擋掉，讓使用者知道要重新登入，而不是自己去猜為什麼沒登入。
+    // 首頁。先擋掉，讓使用者知道要重新登入，而不是自己去猜為什麼沒登入。只看
+    // beanfun 自己的網域：注入時不挑網域（見 `select_for_injection`），但 GamaPass
+    // 那些 `gamania.com` 的 cookie 不代表 beanfun 這邊登入了。
     let cookies = cookies_from_jar(jar);
-    if !cookies.iter().any(|c| is_beanfun_domain(&c.domain)) {
+    if !cookies.iter().any(|c| is_site_host(&c.domain)) {
         return Err("SESSION_EXPIRED".to_string());
     }
     // 只印網域、名字與旗標，不印值——那些是 session 憑證。彈窗沒登入時就靠這行看出
@@ -1062,8 +1045,8 @@ fn open_tab<R: Runtime>(
         let nav_target = tab.clone();
         // ★注入之前，先把儲存區裡**同名卻掛在別處**的舊 cookie 拿掉。
         // 這個資料夾是所有帳號、所有 session 共用的，而注入只蓋得掉「名稱＋網域＋
-        // 路徑」都一樣的那一顆：上一個 session 若把 `bfUID` 留在 `tw.beanfun.com`，
-        // 這一次注進 `.beanfun.com` 的那顆蓋不到它，beanfun 就同時收到新舊兩個
+        // 路徑」都一樣的那一顆：上一個 session 若把 `bfUID` 留在 `tw.games.gamania.com`，
+        // 這一次注進 `.games.gamania.com` 的那顆蓋不到它，beanfun 就同時收到新舊兩個
         // `bfUID`，判成未登入（2026-09-19 實機：GamaPass 登入留下的錯位 cookie
         // 讓之後的 QR 登入開出來全是未登入）。要進來的那批才是現在登入的人。
         // 位置完全相同的那顆**不刪**，注入會直接蓋掉它——見 `CookieSlots`。
@@ -1211,7 +1194,7 @@ const CLEAR_VERIFY_ROUNDS: u32 = 30;
 ///
 /// ★`DeleteCookie` 沒有完成通知，也不保證比後面的寫入早生效（見 `CookieSlots`），
 /// 所以送出刪除之後要再讀，讀到那些 cookie 都不在了才往下走。同一顆 cookie **只送
-/// 一次刪除**：`.beanfun.com` 的 cookie 在三個網址底下都讀得到，各送一次的話，第一個
+/// 一次刪除**：`.games.gamania.com` 的 cookie 在三個網址底下都讀得到，各送一次的話，第一個
 /// 生效後看起來已經清乾淨，後面兩個卻還在路上，落在注入或網頁自己寫入之後。
 ///
 /// `then` 的第二個參數＝要刪的確實都不在了。讀不到、或讀了 `CLEAR_VERIFY_ROUNDS`
@@ -1620,7 +1603,7 @@ fn urlencode(s: &str) -> String {
 pub(crate) struct SeenCookie {
     pub name: String,
     pub value: String,
-    /// WebView2 的寫法：跨子網域的帶前導點（`.beanfun.com`），host-only 的不帶。
+    /// WebView2 的寫法：跨子網域的帶前導點（`.games.gamania.com`），host-only 的不帶。
     pub domain: String,
     pub path: String,
     pub secure: bool,
@@ -1833,15 +1816,15 @@ mod tests {
         let slots = CookieSlots::of(&[WebviewCookie {
             name: "bfUID".into(),
             value: "v".into(),
-            domain: ".beanfun.com".into(),
+            domain: ".games.gamania.com".into(),
             path: "/".into(),
             secure: true,
             http_only: true,
         }]);
-        assert!(slots.holds("bfUID", ".BEANFUN.com", "/"));
-        assert!(!slots.holds("bfUID", "tw.beanfun.com", "/"));
-        assert!(!slots.holds("bfUID", ".beanfun.com", "/sub"));
-        assert!(!slots.holds("other", ".beanfun.com", "/"));
+        assert!(slots.holds("bfUID", ".GAMES.gamania.com", "/"));
+        assert!(!slots.holds("bfUID", "tw.games.gamania.com", "/"));
+        assert!(!slots.holds("bfUID", ".games.gamania.com", "/sub"));
+        assert!(!slots.holds("other", ".games.gamania.com", "/"));
     }
 
     fn seen(name: &str, domain: &str, http_only: bool) -> SeenCookie {
@@ -1860,12 +1843,12 @@ mod tests {
     #[test]
     fn a_seen_cookie_goes_back_where_it_lived() {
         assert_eq!(
-            seen("bfUID", ".beanfun.com", true).as_set_cookie(),
-            ("bfUID=v; Path=/; Domain=beanfun.com; Secure; HttpOnly".to_string(), "https://beanfun.com/".to_string())
+            seen("bfUID", ".games.gamania.com", true).as_set_cookie(),
+            ("bfUID=v; Path=/; Domain=games.gamania.com; Secure; HttpOnly".to_string(), "https://games.gamania.com/".to_string())
         );
         assert_eq!(
-            seen("GamaLoginSession", "login.beanfun.com", false).as_set_cookie(),
-            ("GamaLoginSession=v; Path=/; Secure".to_string(), "https://login.beanfun.com/".to_string())
+            seen("GamaLoginSession", "login.games.gamania.com", false).as_set_cookie(),
+            ("GamaLoginSession=v; Path=/; Secure".to_string(), "https://login.games.gamania.com/".to_string())
         );
     }
 
@@ -1894,31 +1877,11 @@ mod tests {
     }
 
     #[test]
-    fn beanfun_domains_are_injectable() {
-        assert!(is_beanfun_domain("games.gamania.com"));
-        assert!(is_beanfun_domain("tw.games.gamania.com"));
-        assert!(is_beanfun_domain("login.games.gamania.com"));
-        assert!(is_beanfun_domain(".games.gamania.com"));
-        assert!(is_beanfun_domain("TW.Games.Gamania.com"));
-    }
-
-    #[test]
-    fn other_domains_are_not_injectable() {
-        assert!(!is_beanfun_domain("gamania.com"));
-        assert!(!is_beanfun_domain("accounts.gamania.com"));
-        assert!(!is_beanfun_domain("beanfun.com"));
-        assert!(!is_beanfun_domain("example.com"));
-        // 前綴湊出來的相似網域不算 beanfun 的子網域
-        assert!(!is_beanfun_domain("notgames.gamania.com"));
-        assert!(!is_beanfun_domain("games.gamania.com.evil.net"));
-    }
-
-    #[test]
     fn a_cookie_without_a_domain_attribute_reads_back_as_host_only() {
-        let store = store_with(&["ASP.NET_SessionId=abc; Path=/"], "https://tw.beanfun.com/");
+        let store = store_with(&["ASP.NET_SessionId=abc; Path=/"], "https://tw.games.gamania.com/");
         let read = read_jar(&store);
         assert_eq!(read.len(), 1);
-        assert_eq!(read[0].domain, "tw.beanfun.com");
+        assert_eq!(read[0].domain, "tw.games.gamania.com");
         assert_eq!(read[0].kind, DomainKind::Host);
         assert_eq!(read[0].value, "abc");
         assert_eq!(read[0].path, "/");
@@ -1927,24 +1890,24 @@ mod tests {
     #[test]
     fn a_domain_attribute_reads_back_as_suffix() {
         let store = store_with(
-            &["bfWebToken=tok; Domain=beanfun.com; Path=/"],
-            "https://tw.beanfun.com/",
+            &["bfWebToken=tok; Domain=games.gamania.com; Path=/"],
+            "https://tw.games.gamania.com/",
         );
         let read = read_jar(&store);
         assert_eq!(read[0].kind, DomainKind::Suffix);
-        assert_eq!(read[0].domain, "beanfun.com");
+        assert_eq!(read[0].domain, "games.gamania.com");
     }
 
     #[test]
     fn secure_and_http_only_default_to_false_when_absent() {
-        let store = store_with(&["plain=1; Path=/"], "https://tw.beanfun.com/");
+        let store = store_with(&["plain=1; Path=/"], "https://tw.games.gamania.com/");
         let read = read_jar(&store);
         assert!(!read[0].secure);
         assert!(!read[0].http_only);
 
         let store = store_with(
             &["guarded=1; Path=/; Secure; HttpOnly"],
-            "https://tw.beanfun.com/",
+            "https://tw.games.gamania.com/",
         );
         let read = read_jar(&store);
         assert!(read[0].secure);
@@ -1954,7 +1917,7 @@ mod tests {
     #[test]
     fn expired_cookies_never_reach_the_injection_list() {
         // jar 連過期的 cookie 都不收（parse 就退回），所以注入端不必自己濾時間。
-        let url = "https://tw.beanfun.com/".parse().expect("test URL");
+        let url = "https://tw.games.gamania.com/".parse().expect("test URL");
         let mut store = cookie_store::CookieStore::default();
         store.parse("alive=1; Path=/", &url).expect("live cookie");
         assert!(store
@@ -1970,9 +1933,9 @@ mod tests {
         // 不按網域挑：只注 beanfun 的話，網頁點出去的彈窗（走 gamania 關聯網域）
         // 就沒有登入態——被丟掉的正是那些 cookie。
         let jar = vec![
-            jar_cookie("bfWebToken", ".beanfun.com", DomainKind::Suffix),
+            jar_cookie("bfWebToken", ".games.gamania.com", DomainKind::Suffix),
             jar_cookie("sso", "gamania.com", DomainKind::Suffix),
-            jar_cookie("ASP.NET_SessionId", "tw.beanfun.com", DomainKind::Host),
+            jar_cookie("ASP.NET_SessionId", "tw.games.gamania.com", DomainKind::Host),
         ];
         let kept = select_for_injection(&jar);
         let names: Vec<&str> = kept.iter().map(|c| c.name.as_str()).collect();
@@ -1985,7 +1948,7 @@ mod tests {
         // 讀不到就把使用者打回掃碼登入頁——照抄 HttpOnly 等於關掉活動頁登入。
         let http_only = |name: &str| JarCookie {
             http_only: true,
-            ..jar_cookie(name, ".beanfun.com", DomainKind::Suffix)
+            ..jar_cookie(name, ".games.gamania.com", DomainKind::Suffix)
         };
         let out = select_for_injection(&[http_only("bfWebToken"), http_only("bfUID")]);
         assert!(!out[0].http_only, "bfWebToken 必須讓網頁 JS 讀得到");
@@ -1998,28 +1961,28 @@ mod tests {
         // 「還帶不帶登入態」仍然只看 beanfun 網域——只剩別家的 cookie 不算登入
         let only_others = vec![jar_cookie("sso", "gamania.com", DomainKind::Suffix)];
         let injected = select_for_injection(&only_others);
-        assert!(!injected.iter().any(|c| is_beanfun_domain(&c.domain)));
+        assert!(!injected.iter().any(|c| is_site_host(&c.domain)));
 
         let with_beanfun = vec![jar_cookie("bfWebToken", ".games.gamania.com", DomainKind::Suffix)];
         let injected = select_for_injection(&with_beanfun);
-        assert!(injected.iter().any(|c| is_beanfun_domain(&c.domain)));
+        assert!(injected.iter().any(|c| is_site_host(&c.domain)));
     }
 
     #[test]
     fn suffix_cookies_get_a_leading_dot_and_host_only_ones_do_not() {
         let jar = vec![
-            jar_cookie("wide", "beanfun.com", DomainKind::Suffix),
-            jar_cookie("narrow", "tw.beanfun.com", DomainKind::Host),
+            jar_cookie("wide", "games.gamania.com", DomainKind::Suffix),
+            jar_cookie("narrow", "tw.games.gamania.com", DomainKind::Host),
         ];
         let out = select_for_injection(&jar);
-        assert_eq!(out[0].domain, ".beanfun.com");
-        assert_eq!(out[1].domain, "tw.beanfun.com");
+        assert_eq!(out[0].domain, ".games.gamania.com");
+        assert_eq!(out[1].domain, "tw.games.gamania.com");
     }
 
     #[test]
     fn an_already_dotted_suffix_domain_does_not_gain_a_second_dot() {
-        let jar = vec![jar_cookie("t", ".beanfun.com", DomainKind::Suffix)];
-        assert_eq!(select_for_injection(&jar)[0].domain, ".beanfun.com");
+        let jar = vec![jar_cookie("t", ".games.gamania.com", DomainKind::Suffix)];
+        assert_eq!(select_for_injection(&jar)[0].domain, ".games.gamania.com");
     }
 
     #[test]
@@ -2028,7 +1991,7 @@ mod tests {
         let jar = vec![JarCookie {
             name: "bfSecretCode".into(),
             value: "abc123".into(),
-            domain: ".beanfun.com".into(),
+            domain: ".games.gamania.com".into(),
             kind: DomainKind::Suffix,
             path: "/beanfun_block".into(),
             secure: true,
@@ -2105,8 +2068,8 @@ mod tests {
     #[test]
     fn a_full_url_is_taken_as_is() {
         assert_eq!(
-            normalize_url("https://tw.beanfun.com/x").unwrap().as_str(),
-            "https://tw.beanfun.com/x"
+            normalize_url("https://tw.games.gamania.com/x").unwrap().as_str(),
+            "https://tw.games.gamania.com/x"
         );
         assert_eq!(
             normalize_url("  http://example.com  ").unwrap().as_str(),
@@ -2117,8 +2080,8 @@ mod tests {
     #[test]
     fn a_bare_host_gets_https() {
         assert_eq!(
-            normalize_url("tw.beanfun.com").unwrap().as_str(),
-            "https://tw.beanfun.com/"
+            normalize_url("tw.games.gamania.com").unwrap().as_str(),
+            "https://tw.games.gamania.com/"
         );
     }
 
