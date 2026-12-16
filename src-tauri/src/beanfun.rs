@@ -57,8 +57,15 @@ fn clip(s: &str, chars: usize) -> String {
     s.chars().take(chars).collect()
 }
 
-const LOGIN_BASE: &str = "https://login.beanfun.com/";
-const PORTAL_BASE: &str = "https://tw.beanfun.com/";
+// beanfun moved to games.gamania.com (2026-12-16). The old hosts still answer,
+// but a key issued on the old portal is returned to the old `return.aspx`,
+// which cannot look up what the new login system issued — so every step stays
+// on the new hosts, start to finish.
+const LOGIN_BASE: &str = "https://login.games.gamania.com/";
+const LOGIN_ORIGIN: &str = "https://login.games.gamania.com";
+const PORTAL_BASE: &str = "https://tw.games.gamania.com/";
+/// The SSO checkpoint, formerly `tw.newlogin.beanfun.com`.
+const AUTH_BASE: &str = "https://auth.games.gamania.com/";
 const SERVICE_CODE: &str = "610074";
 const SERVICE_REGION: &str = "T9";
 
@@ -161,7 +168,7 @@ impl LoginPage {
     }
 }
 
-fn login_index_url(skey: &str) -> String {
+pub(crate) fn login_index_url(skey: &str) -> String {
     format!("{}Login/Index?pSKey={}", LOGIN_BASE, skey)
 }
 
@@ -188,7 +195,7 @@ pub async fn open_login_page(client: &Client, skey: &str) -> Result<LoginPage, B
         .header(header::ACCEPT, "application/json, text/plain, */*")
         .header(header::REFERER, &index_url)
         .header("X-Requested-With", "XMLHttpRequest")
-        .header("Origin", "https://login.beanfun.com")
+        .header("Origin", LOGIN_ORIGIN)
         .send().await?.text().await?;
 
     #[derive(Deserialize)]
@@ -240,7 +247,7 @@ pub async fn poll_qr(client: &Client, init: &QrInit) -> Result<QrPollOutcome, Be
         .post(&url)
         .header(header::ACCEPT, "application/json, text/plain, */*")
         .header(header::REFERER, &referer)
-        .header("Origin", "https://login.beanfun.com")
+        .header("Origin", LOGIN_ORIGIN)
         .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
         .header(header::CONTENT_LENGTH, "0")
         .body("");
@@ -415,7 +422,7 @@ async fn post_login_json(
         .post(&format!("{}{}", LOGIN_BASE, path))
         .header(header::ACCEPT, "application/json, text/plain, */*")
         .header(header::REFERER, page.url())
-        .header("Origin", "https://login.beanfun.com")
+        .header("Origin", LOGIN_ORIGIN)
         .header("X-Requested-With", "XMLHttpRequest")
         .json(&payload);
     if !page.verification_token.is_empty() {
@@ -1149,7 +1156,9 @@ pub enum SessionState {
 
 /// beanfun's own SSO checkpoint, and the authority on whether a web token is
 /// still logged in.
-const CHECK_TOKEN_URL: &str = "https://tw.newlogin.beanfun.com/generic_handlers/check_token.ashx";
+fn check_token_url() -> String {
+    format!("{AUTH_BASE}generic_handlers/check_token.ashx")
+}
 
 /// beanfun's verdict on the `bfWebToken` in this client's cookie jar.
 ///
@@ -1176,12 +1185,9 @@ async fn token_state(client: &Client) -> SessionState {
         Err(_) => return SessionState::Unknown,
     };
 
-    let referer = format!(
-        "https://tw.newlogin.beanfun.com/checkin_step2.aspx?skey={}&display_mode=2",
-        skey
-    );
+    let referer = format!("{AUTH_BASE}checkin_step2.aspx?skey={skey}&display_mode=2");
     let body = match client
-        .post(CHECK_TOKEN_URL)
+        .post(check_token_url())
         .header(header::REFERER, referer)
         .header("X-Requested-With", "XMLHttpRequest")
         .form(&[("web_token", "1"), ("skey", skey.as_str())])

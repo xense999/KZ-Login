@@ -71,6 +71,18 @@ pub fn close_windows(app)   // 登入結束後收視窗；不算取消
 
 **為什麼要去 webview 裡撈 cookie**（2026-09-17 實機推翻先前的設計）：QR 登入可以由我們的 client 收尾，因為那條的登入態綁在 `pSKey` 上；**GamaPass 不是**——它把 `bfWebToken` 發給「執行登入的那個瀏覽器」，`complete_login` 在我們的 client 上跑只會得到「任何 cookie 裡都找不到 bfWebToken」。那顆 cookie 同時也是唯一可靠的成功信號：登入成不成功，頁面都會回到 beanfun。
 
+## beanfun 搬到 `games.gamania.com`（2026-12-16 實機）
+
+症狀：GamaPass 登入一直轉圈圈。GamaPass 那邊的登入本身是成功的，選帳號、密碼加驗證碼都有走完，壞在回 beanfun 的那一段：
+
+1. 從 `login.beanfun.com` 出發的登入，回程被送到 `login.games.gamania.com/ErrorHandler`，畫面是 `參數(nonce)驗證失敗 AUCB001`。session 在舊 host、回程在新 host，nonce 對不上。
+2. 只把登入頁換成新 host、key 仍向舊入口 `tw.beanfun.com` 要的話，回程落在舊的 `return.aspx`，畫面是 `No such auth key and secret code`。key 是哪個入口發的，登完就送回哪個入口的 `return.aspx`，而舊入口查不到新登入系統發的東西。
+3. 只有 GamaPass 換到新網域的話，cookie 全部發在 `.games.gamania.com`，打舊網域的 OTP 會判成未登入（`SESSION_EXPIRED`）。
+
+所以 beanfun 的每一個 host 一起換：入口 `tw.games.gamania.com`、登入頁 `login.games.gamania.com`、SSO 檢查點 `auth.games.gamania.com`（取代 `tw.newlogin.beanfun.com`）。網址只寫在 `beanfun` 的 `LOGIN_BASE`／`PORTAL_BASE`／`AUTH_BASE` 與 `browser::SESSION_COOKIE_URLS`。舊 host 目前還有回應，但不能跟新的混用。
+
+腳本遇到不認得的 host 時不出聲，所以後端每一輪都把視窗的網址印出來（`[gamapass] url <host><path>`，不含 query，因為 query 可能帶 token）。停在不認得的 host 時，也會把頁面文字的前 400 字印出來。上面這三層都是靠這兩行找到的。
+
 ## 單一來源
 
 - **入口網址一律由那個視窗自己去要**（按下 beanfun 登入頁的「使用 gamapass」，由頁面呼叫 `Login/GoGamaPass`）。beanfun 把 OAuth 的 nonce 綁在「提出請求的那條 session」上，我們用 Rust 的 client 代打、再把網址交給視窗，繞回來就是 `AUCB001 參數(nonce)驗證失敗`——即使 cookie 已經複製過去也一樣。寫死 `accounts.gamania.com/login` 更不行：那樣登完會停在橘子那邊，沒有東西回到 portal。
@@ -92,7 +104,7 @@ pub fn close_windows(app)   // 登入結束後收視窗；不算取消
 - **放手之後不收回。** 回報過 `user` 之後，後端不再理會腳本的其他回報，視窗一直留在畫面上到登入結束——頁面已經交給使用者，中途藏起來只會讓他打到一半的東西憑空消失。
 - 密碼只在這一次登入的過程中存在：後端只轉交給視窗，成功時才交給 `credentials` 記住（kind = gamapass）。
 - **哪張卡片是這次登入的，先看遊戲帳號的 `sn`**（見總表 `主 UI` 條的 `loginTarget`）；指令回傳的 `account` 只是「帳號底下還沒有遊戲帳號」時的退路，而且**只有經過密碼頁的登入才回傳**（`password_checked`）——選帳號那一列是遮罩過的，點進去的「多半」是這個帳號，不到可以替它具名的程度；交給使用者接手過的更不用說。
-- 注入的腳本在 `login.beanfun.com` 與 `accounts.gamania.com` 兩個 host 上跑（前者只按那顆「使用 gamapass」），**但帳密只會填進 `accounts.gamania.com`**——別的頁面碰巧載進這個視窗時，一個字都不會被打出去。
+- 注入的腳本在 beanfun 的登入 host（`login.games.gamania.com`）與 `accounts.gamania.com` 兩個 host 上跑（前者只按那顆「使用 gamapass」），**但帳密只會填進 `accounts.gamania.com`**——別的頁面碰巧載進這個視窗時，一個字都不會被打出去。
 - 腳本不偽裝自動化痕跡、不碰任何驗證挑戰；對方要驗就交給使用者。
 - 欄位靠 `input` 的 type 找、按鈕靠文字找；用到的少數選擇器是對方原始碼裡手寫的穩定名字（`.use-gama-pass`、`.input-verification-code`、ARIA role），不用框架產生的 class——那種名字改版就會變。
 - **暱稱有兩個來源**：選帳號頁那一列上寫著（穩定）；密碼登入之後，從對方頁面自己的狀態（pinia 的 `data` store）裡讀。後者是摸對方的內部結構，摸不到就算了——下次走選帳號那條時會補上，所以新增的帳號最慢第二次登入後才會顯示暱稱。**只在登入完成頁（`/finished`）讀**：在那之前（密碼剛送出、還在等驗證碼）頁面上的個人資料可能還是上一個帳號的，資料夾是重用的。暱稱讀到之後，腳本會等後端讀走（`__kzHeard`）才按會讓頁面離開的按鈕，最多等 2.5 秒。

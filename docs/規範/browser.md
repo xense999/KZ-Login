@@ -54,7 +54,7 @@
 - **cookie 必須在分頁導向目標之前注入完成**：分頁一律以 `about:blank` 建立，注入完才 `navigate`。每次手動開分頁都重注一次（注入便宜、TTL 短）。
 - 注入的 cookie **一定要給到期時間**（`INJECTED_COOKIE_TTL_SECS`）——session cookie 只活在建立它的 webview，其他分頁與彈窗看不到。
 - **注入不按網域過濾**，jar 有幾顆注幾顆（彈窗走 gamania 關聯網域，被過濾掉的正是那些）。單向注入，不回寫。
-- 旗標一律照抄 jar，**唯一例外是 `bfWebToken` 要拿掉 HttpOnly**（`is_js_readable_cookie`）：SSO 檢查點 `tw.newlogin.beanfun.com/checkin_step2.aspx` 的 `DealWebToken()` 是用 `document.cookie` 讀這顆的，讀不到就 `GotoLoginPage()` 把使用者打回掃碼登入頁。詳見 docs/瀏覽器登入態診斷.md。要再加例外必須先有「哪段網頁 JS 讀它」的證據。
+- 旗標一律照抄 jar，**唯一例外是 `bfWebToken` 要拿掉 HttpOnly**（`is_js_readable_cookie`）：SSO 檢查點 `checkin_step2.aspx`（2026-12-16 起在 `auth.games.gamania.com`，之前是 `tw.newlogin.beanfun.com`） 的 `DealWebToken()` 是用 `document.cookie` 讀這顆的，讀不到就 `GotoLoginPage()` 把使用者打回掃碼登入頁。詳見 docs/瀏覽器登入態診斷.md。要再加例外必須先有「哪段網頁 JS 讀它」的證據。
 - 分頁視窗（`browser-tab-*`）**不得出現在任何 capability 檔**＝零 IPC——它載外部網站。
 - **工具列 label 每開一組換一個號碼**（`toolbar_label(generation)`），不得改回固定字串。`destroy()` 一律走 `proxy.send_event`（tauri-runtime-wry 2.11 的 `destroy` 明文不走 `send_user_message`），tauri 的 webview 簿記要等 event loop 收到 `Destroyed` 才清 label——「砍幽靈→立刻用同一個 label 建新視窗」**必定**報 `a webview with label ... already exists`。Edge 在背景更新收掉 WebView2 留下幽靈時走的就是這條路。capability 因此是 glob `browser-shell-*`（`capabilities/browser.json`）。
 - **工具列與手動開的分頁必須沿用主視窗的 WebView2 environment**（`environment_of` → `with_environment`：工具列借主視窗的，手動分頁借工具列的），不得改回一律讓 wry 自己建；只有問不到 environment 時才退回自建。自己建會挑當下安裝的最新版 runtime；程式開著的期間 WebView2 被背景更新之後，新版進不了舊版瀏覽器行程還佔著的資料夾，建立失敗，而 tauri 把主執行緒上的建立失敗吞掉、`build()` 照回 `Ok`（2026-11-14 實機：症狀是「綁定瀏覽器視窗失敗」，要重開程式才好）。因此工具列與分頁 `build()` 之後都要問一次 `hwnd()`，建不起來就在那裡報錯（分頁還要把剛登記的那一筆從 `STATE` 拿掉）。

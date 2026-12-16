@@ -108,17 +108,18 @@ const MIN_W: f64 = 720.0;
 const MIN_H: f64 = 480.0;
 
 /// beanfun 的登入態散在這三個網址底下。要清舊的、要撈新的，都是問這三個。
+/// 2026-12-16 起 beanfun 整個搬到 `games.gamania.com`（入口、登入頁、SSO 檢查點）。
 pub(crate) const SESSION_COOKIE_URLS: &[&str] = &[
-    "https://tw.beanfun.com/",
-    "https://login.beanfun.com/",
-    "https://tw.newlogin.beanfun.com/",
+    "https://tw.games.gamania.com/",
+    "https://login.games.gamania.com/",
+    "https://auth.games.gamania.com/",
 ];
 
 /// 給 `GetCookies` 空網址＝儲存區裡每一顆，不分網域。換帳號整個清空時用。
 const EVERY_COOKIE: &[&str] = &[""];
 
 /// 瀏覽器開啟後與「+」新分頁的起始頁。
-const HOME_URL: &str = "https://tw.beanfun.com/";
+const HOME_URL: &str = "https://tw.games.gamania.com/";
 
 /// 把 WebView2 預設那條粗滾動條換成細的。純外觀，注進網頁只動 scrollbar 偽元素。
 /// 顏色配網頁而不是配 app 主題——它是網頁的滾動條，不該跟著 app 深淺色跑。
@@ -180,8 +181,10 @@ struct JarCookie {
 
 /// 只有這個網域底下的 cookie 有登入意義，用來判斷「這個 session 還帶不帶登入態」。
 /// **不是注入的過濾條件**——見 `select_for_injection`。
-const BEANFUN_DOMAIN: &str = "beanfun.com";
-const BEANFUN_SUBDOMAIN_SUFFIX: &str = ".beanfun.com";
+/// 是 `games.gamania.com` 而不是整個 `gamania.com`：GamaPass（`accounts.gamania.com`）
+/// 的 cookie 不代表 beanfun 這邊登入了。
+const BEANFUN_DOMAIN: &str = "games.gamania.com";
+const BEANFUN_SUBDOMAIN_SUFFIX: &str = ".games.gamania.com";
 
 /// 注入的 cookie 給多久的有效期。給了到期時間才是 persistent cookie——session
 /// cookie 只活在建立它的那顆 webview 裡，其他分頁與網頁彈窗看不到。
@@ -788,7 +791,7 @@ pub fn open<R: Runtime>(
     // 只印網域、名字與旗標，不印值——那些是 session 憑證。彈窗沒登入時就靠這行看出
     // 該網域的 cookie 到底有沒有被帶進來。旗標要印，因為走 SSO 的 `checkin_step2`
     // 是用 `document.cookie` 讀 `bfWebToken` 的：只要它是 host-only 或 HttpOnly，
-    // `tw.newlogin.beanfun.com` 就讀不到，整條 SSO 會被打回登入頁。
+    // `auth.games.gamania.com` 就讀不到，整條 SSO 會被打回登入頁。
     let inventory: Vec<String> = cookies
         .iter()
         .map(|c| {
@@ -1892,20 +1895,22 @@ mod tests {
 
     #[test]
     fn beanfun_domains_are_injectable() {
-        assert!(is_beanfun_domain("beanfun.com"));
-        assert!(is_beanfun_domain("tw.beanfun.com"));
-        assert!(is_beanfun_domain("login.beanfun.com"));
-        assert!(is_beanfun_domain(".beanfun.com"));
-        assert!(is_beanfun_domain("TW.BeanFun.com"));
+        assert!(is_beanfun_domain("games.gamania.com"));
+        assert!(is_beanfun_domain("tw.games.gamania.com"));
+        assert!(is_beanfun_domain("login.games.gamania.com"));
+        assert!(is_beanfun_domain(".games.gamania.com"));
+        assert!(is_beanfun_domain("TW.Games.Gamania.com"));
     }
 
     #[test]
     fn other_domains_are_not_injectable() {
         assert!(!is_beanfun_domain("gamania.com"));
+        assert!(!is_beanfun_domain("accounts.gamania.com"));
+        assert!(!is_beanfun_domain("beanfun.com"));
         assert!(!is_beanfun_domain("example.com"));
         // 前綴湊出來的相似網域不算 beanfun 的子網域
-        assert!(!is_beanfun_domain("notbeanfun.com"));
-        assert!(!is_beanfun_domain("beanfun.com.evil.net"));
+        assert!(!is_beanfun_domain("notgames.gamania.com"));
+        assert!(!is_beanfun_domain("games.gamania.com.evil.net"));
     }
 
     #[test]
@@ -1995,7 +2000,7 @@ mod tests {
         let injected = select_for_injection(&only_others);
         assert!(!injected.iter().any(|c| is_beanfun_domain(&c.domain)));
 
-        let with_beanfun = vec![jar_cookie("bfWebToken", ".beanfun.com", DomainKind::Suffix)];
+        let with_beanfun = vec![jar_cookie("bfWebToken", ".games.gamania.com", DomainKind::Suffix)];
         let injected = select_for_injection(&with_beanfun);
         assert!(injected.iter().any(|c| is_beanfun_domain(&c.domain)));
     }

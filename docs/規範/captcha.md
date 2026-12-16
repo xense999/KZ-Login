@@ -22,7 +22,7 @@ pub fn cancel(app)
 
 ## 不變量
 
-- token 只認 beanfun 網域，所以視窗一定載入 beanfun 的登入頁（`login.beanfun.com`），注入腳本只在該 host 上作用。
+- token 只認 beanfun 網域，所以視窗一定載入 beanfun 的登入頁（`login.games.gamania.com`，2026-12-16 前是 `login.beanfun.com`），注入腳本只在該 host 上作用。
 - 視窗**不掛任何 capability**（零 IPC）；結果只靠後端輪詢視窗網址 fragment 取回（beanfun 的 CSP 本來就擋 app IPC）。
 - label 每次換號（`captcha-<n>`）：tauri 的 label 簿記要等 `Destroyed` 才清，用固定 label 會撞號。
 - 使用固定、可重用的獨立 WebView2 資料夾（app local data 底下的 `captcha-webview`），不會越開越多；它的瀏覽器參數跟主視窗不同，**不可**跟主視窗共用同一個資料夾。
