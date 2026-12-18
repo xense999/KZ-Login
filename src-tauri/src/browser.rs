@@ -181,12 +181,15 @@ const INJECTED_COOKIE_TTL_SECS: f64 = 6.0 * 60.0 * 60.0;
 /// cookie manager 的形式：跨子網域的帶前導點、host-only 的不帶。前導點的有無決定
 /// cookie 會不會被送到 `tw.games.gamania.com` 以外的子網域，所以不能一律加或一律去。
 ///
-/// **刻意不按網域過濾**。原本只注 `games.gamania.com` 底下的，結果網頁點出去的彈窗
+/// **刻意不按網域過濾**。原本只注 beanfun 網域底下的，結果網頁點出去的彈窗
 /// （會走 gamania 的 SSO 或其他關聯網域）沒有登入態——被丟掉的正是那些 cookie。
 /// jar 裡的東西全都是登入流程中由伺服器發下來的，整批注入就等於「這顆 webview
 /// 自己登入過一次」，比我們自己挑要注哪些忠實得多。
+///
+/// 唯一加上去的是舊網域的 `bfWebToken`，見 [`legacy_token`]。
 fn select_for_injection(jar: &[JarCookie]) -> Vec<WebviewCookie> {
-    jar.iter()
+    let mut out: Vec<WebviewCookie> = jar
+        .iter()
         .map(|c| {
             let bare = c.domain.trim_start_matches('.');
             WebviewCookie {
@@ -201,7 +204,35 @@ fn select_for_injection(jar: &[JarCookie]) -> Vec<WebviewCookie> {
                 http_only: c.http_only && !is_js_readable_cookie(&c.name),
             }
         })
-        .collect()
+        .collect();
+    out.extend(legacy_token(&out));
+    out
+}
+
+/// 活動站還沒跟著 beanfun 搬家（2026-12-18 實機：`maplestory-event.beanfun.com`
+/// 的登入走 `tw.newlogin.beanfun.com/checkin_step2.aspx`），那一頁用 `document.cookie`
+/// 讀 `bfWebToken`——掛在新網域的那顆它讀不到，活動頁就成了未登入。新舊網域背後是
+/// 同一套 token，所以把同一顆在舊網域上再放一份。只放這一顆：活動站要的就只有它
+/// （見 `is_js_readable_cookie`），其餘的新網域 cookie 對舊網域沒有意義。
+/// jar 裡本來就有舊網域的那顆時不重複放。來源不看網域：新登入發的 token 掛在
+/// `.gamania.com`（2026-12-18 注入清單實測），不在 beanfun 自己的網域底下；而這個
+/// 名字只有 beanfun 在用。
+fn legacy_token(injected: &[WebviewCookie]) -> Option<WebviewCookie> {
+    let legacy = crate::beanfun::LEGACY_SITE_DOMAIN;
+    let on_legacy = |c: &&WebviewCookie| {
+        let d = c.domain.trim_start_matches('.');
+        d == legacy || d.ends_with(&format!(".{legacy}"))
+    };
+    let token = |c: &&WebviewCookie| is_js_readable_cookie(&c.name);
+    if injected.iter().filter(token).any(|c| on_legacy(&c)) {
+        return None;
+    }
+    let source = injected.iter().find(token)?;
+    Some(WebviewCookie {
+        domain: format!(".{legacy}"),
+        path: "/".into(),
+        ..source.clone()
+    })
 }
 
 /// 這顆 cookie 必須讓網頁的 JS 用 `document.cookie` 讀得到，注入時不能帶 HttpOnly。
@@ -1939,7 +1970,41 @@ mod tests {
         ];
         let kept = select_for_injection(&jar);
         let names: Vec<&str> = kept.iter().map(|c| c.name.as_str()).collect();
-        assert_eq!(names, vec!["bfWebToken", "sso", "ASP.NET_SessionId"]);
+        // 最後那顆是放到舊網域給活動站的 token 複本。
+        assert_eq!(names, vec!["bfWebToken", "sso", "ASP.NET_SessionId", "bfWebToken"]);
+    }
+
+    #[test]
+    fn the_token_is_also_placed_on_the_old_domain_for_event_sites() {
+        // 活動站的 SSO 檢查點還在 tw.newlogin.beanfun.com，用 document.cookie 讀 bfWebToken。
+        // 新登入的 token 實際掛在 .gamania.com（2026-12-18 實測）。
+        let jar = vec![JarCookie {
+            http_only: true,
+            path: "/".into(),
+            ..jar_cookie("bfWebToken", ".gamania.com", DomainKind::Suffix)
+        }];
+        let out = select_for_injection(&jar);
+        assert_eq!(out.len(), 2);
+        let legacy = &out[1];
+        assert_eq!(legacy.domain, ".beanfun.com");
+        assert_eq!(legacy.value, out[0].value);
+        assert_eq!(legacy.path, "/");
+        assert!(!legacy.http_only, "活動站的 SSO 頁要讀得到");
+    }
+
+    #[test]
+    fn only_the_token_goes_to_the_old_domain_and_only_once() {
+        let jar = vec![
+            jar_cookie("bfUID", ".games.gamania.com", DomainKind::Suffix),
+            jar_cookie("bfWebToken", ".games.gamania.com", DomainKind::Suffix),
+            jar_cookie("bfWebToken", ".beanfun.com", DomainKind::Suffix),
+        ];
+        let out = select_for_injection(&jar);
+        // jar 裡已經有舊網域那顆：不再加。
+        assert_eq!(out.len(), 3);
+        // 沒有 token 就什麼都不加。
+        let no_token = vec![jar_cookie("bfUID", ".gamania.com", DomainKind::Suffix)];
+        assert_eq!(select_for_injection(&no_token).len(), 1);
     }
 
     #[test]

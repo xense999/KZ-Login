@@ -83,6 +83,14 @@ const AUTH_BASE: &str = concat!("https://auth.", site!(), "/");
 /// collecting new state both ask these.
 pub(crate) const SESSION_COOKIE_URLS: &[&str] = &[PORTAL_BASE, LOGIN_BASE, AUTH_BASE];
 
+/// The domain beanfun lived on before the move. Logins, OTP and launches never
+/// touch it (see the note on `site!()`), but the game event sites have not
+/// moved: their login goes through the old SSO checkpoint
+/// `tw.newlogin.beanfun.com`, whose `checkin_step2.aspx` reads `bfWebToken`
+/// from `document.cookie` — so the account browser also places the token
+/// here (2026-12-18).
+pub(crate) const LEGACY_SITE_DOMAIN: &str = "beanfun.com";
+
 /// Whether `host` (or a cookie domain, leading dot or not) is beanfun's own:
 /// [`SITE_DOMAIN`] or a host under it. The rest of `gamania.com` is not —
 /// GamaPass lives there, and its cookies say nothing about beanfun.

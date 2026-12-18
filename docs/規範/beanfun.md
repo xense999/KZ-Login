@@ -18,7 +18,8 @@
 - `LOGIN_HOST`：登入頁的 host（`gamapass` 的腳本、`captcha` 的覆蓋層只在這上面動作）。
 - `PORTAL_BASE`：入口（帳號瀏覽器的首頁）。
 - `SESSION_COOKIE_URLS`：登入態散在的網址（入口、登入頁、SSO 檢查點）；`browser` 與 `gamapass` 清舊的、撈新的都問這幾個。
-- `is_site_host(host)`：這個 host／cookie 網域是不是 beanfun 自己的（`SITE_DOMAIN` 本身或底下的）。`gamania.com` 其他地方（例如 GamaPass 的 `accounts.gamania.com`）不算。
+- `is_site_host(host)`：這個 host／cookie 網域是不是 beanfun 自己的（`SITE_DOMAIN` 本身或底下的）。`gamania.com` 其他地方（例如 GamaPass 的 `accounts.gamania.com`）不算。注意：新登入的 `bfWebToken` 掛在 `.gamania.com`，不在這個範圍內。
+- `LEGACY_SITE_DOMAIN`：搬家前的網域（`beanfun.com`）。只給帳號瀏覽器用：活動站還沒搬，它的 SSO 要在這個網域上讀到 token（2026-12-18，見總表 `browser` 條）。登入、OTP、啟動遊戲不碰它。
 
 ## 單一來源
 
