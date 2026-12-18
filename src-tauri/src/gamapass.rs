@@ -79,7 +79,7 @@ const LOGIN_HOST: &str = crate::beanfun::LOGIN_HOST;
 const GAMANIA_HOST: &str = "accounts.gamania.com";
 
 /// The cookie that *is* the login.
-const TOKEN_COOKIE: &str = "bfWebToken";
+const TOKEN_COOKIE: &str = crate::beanfun::WEB_TOKEN_COOKIE;
 
 /// A fixed label would collide: tauri only forgets a label once the old
 /// window's `Destroyed` event has gone through the event loop.

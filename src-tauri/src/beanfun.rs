@@ -83,20 +83,46 @@ const AUTH_BASE: &str = concat!("https://auth.", site!(), "/");
 /// collecting new state both ask these.
 pub(crate) const SESSION_COOKIE_URLS: &[&str] = &[PORTAL_BASE, LOGIN_BASE, AUTH_BASE];
 
+macro_rules! legacy_site {
+    () => {
+        "beanfun.com"
+    };
+}
+
 /// The domain beanfun lived on before the move. Logins, OTP and launches never
 /// touch it (see the note on `site!()`), but the game event sites have not
 /// moved: their login goes through the old SSO checkpoint
-/// `tw.newlogin.beanfun.com`, whose `checkin_step2.aspx` reads `bfWebToken`
+/// `tw.newlogin.beanfun.com`, whose `checkin_step2.aspx` reads the web token
 /// from `document.cookie` — so the account browser also places the token
 /// here (2026-12-18).
-pub(crate) const LEGACY_SITE_DOMAIN: &str = "beanfun.com";
+pub(crate) const LEGACY_SITE_DOMAIN: &str = legacy_site!();
+const LEGACY_SSO_BASE: &str = concat!("https://tw.newlogin.", legacy_site!(), "/");
+
+/// [`SESSION_COOKIE_URLS`] plus the old SSO checkpoint: where the account
+/// browser looks for stale copies before injecting a session.
+pub(crate) const BROWSER_COOKIE_URLS: &[&str] = &[PORTAL_BASE, LOGIN_BASE, AUTH_BASE, LEGACY_SSO_BASE];
+
+/// The cookie that *is* a beanfun login. New logins get it on `.gamania.com`
+/// (2026-12-18, from the account browser's injection log) — outside
+/// [`SITE_DOMAIN`] — and the name is beanfun's alone.
+pub(crate) const WEB_TOKEN_COOKIE: &str = "bfWebToken";
+
+/// `host` (or a cookie domain, leading dot or not) is `domain` or a host under it.
+fn is_under(domain: &str, host: &str) -> bool {
+    let h = host.trim_start_matches('.').to_ascii_lowercase();
+    h == domain || h.strip_suffix(domain).is_some_and(|rest| rest.ends_with('.'))
+}
 
 /// Whether `host` (or a cookie domain, leading dot or not) is beanfun's own:
 /// [`SITE_DOMAIN`] or a host under it. The rest of `gamania.com` is not —
 /// GamaPass lives there, and its cookies say nothing about beanfun.
 pub(crate) fn is_site_host(host: &str) -> bool {
-    let h = host.trim_start_matches('.').to_ascii_lowercase();
-    h == SITE_DOMAIN || h.strip_suffix(SITE_DOMAIN).is_some_and(|rest| rest.ends_with('.'))
+    is_under(SITE_DOMAIN, host)
+}
+
+/// Whether `host` (or a cookie domain) is on [`LEGACY_SITE_DOMAIN`].
+pub(crate) fn is_legacy_host(host: &str) -> bool {
+    is_under(LEGACY_SITE_DOMAIN, host)
 }
 const SERVICE_CODE: &str = "610074";
 const SERVICE_REGION: &str = "T9";
@@ -359,7 +385,7 @@ pub async fn complete_login(
             .map_err(|_| BeanfunError::Parse("Cookie store mutex poisoned".into()))?;
         let result = store
             .iter_unexpired()
-            .find(|c| c.name().eq_ignore_ascii_case("bfWebToken"))
+            .find(|c| c.name().eq_ignore_ascii_case(WEB_TOKEN_COOKIE))
             .map(|c| c.value().to_string());
         result
     };
@@ -1365,6 +1391,15 @@ mod adopt_tests {
         // 前綴湊出來的相似網域不算 beanfun 的子網域
         assert!(!is_site_host("notgames.gamania.com"));
         assert!(!is_site_host("games.gamania.com.evil.net"));
+    }
+
+    #[test]
+    fn legacy_hosts_are_the_old_domain_only() {
+        assert!(is_legacy_host(".beanfun.com"));
+        assert!(is_legacy_host("TW.NewLogin.BeanFun.com"));
+        assert!(!is_legacy_host("notbeanfun.com"));
+        assert!(!is_legacy_host(".gamania.com"));
+        assert!(!is_legacy_host("games.gamania.com"));
     }
 
     /// 每個網址都從同一個網域推出來，而且都是 beanfun 自己的。
