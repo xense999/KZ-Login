@@ -6,6 +6,7 @@ import MainPage from "./pages/MainPage.vue";
 import QrPage from "./pages/QrPage.vue";
 import PasswordPage from "./pages/PasswordPage.vue";
 import GamaPassPage from "./pages/GamaPassPage.vue";
+import LoginMethodPicker from "./components/LoginMethodPicker.vue";
 import SuccessPage from "./pages/SuccessPage.vue";
 import SettingsPage from "./pages/SettingsPage.vue";
 import ToastPop from "./components/ToastPop.vue";
@@ -58,7 +59,7 @@ function openLogin(mode: LoginMethod, prefill: string) {
   page.value = "login";
 }
 
-// 標題列那顆按鈕就是在這條環上走一格，所以順序也是它顯示的順序。
+// Valid values of the remembered mode.
 const LOGIN_MODES: LoginMethod[] = ["qr", "password", "gamapass"];
 
 function savedLoginMode(): LoginMethod {
@@ -71,11 +72,18 @@ function onAddAccount() {
   openLogin(savedLoginMode(), "");
 }
 
-function switchLoginMode() {
+const pickerOpen = ref(false);
+watch([page, loginBusy], () => { pickerOpen.value = false; });
+
+function toggleLoginPicker() {
   if (loginBusy.value) return;
-  const next = (LOGIN_MODES.indexOf(loginMode.value) + 1) % LOGIN_MODES.length;
-  loginMode.value = LOGIN_MODES[next];
-  if (!reauthAccountId.value) localStorage.setItem(LOGIN_MODE_KEY, loginMode.value);
+  pickerOpen.value = !pickerOpen.value;
+}
+
+function pickLoginMode(mode: LoginMethod) {
+  pickerOpen.value = false;
+  loginMode.value = mode;
+  if (!reauthAccountId.value) localStorage.setItem(LOGIN_MODE_KEY, mode);
 }
 
 function cancelLogin() {
@@ -276,7 +284,7 @@ function onAccountSaved() {
         </svg>
       </button>
       <span v-if="locked !== false" class="title" data-tauri-drag-region>{{ pageTitles.main }}</span>
-      <button v-else-if="page === 'login'" class="title title-btn" :disabled="loginBusy" @click="switchLoginMode">
+      <button v-else-if="page === 'login'" class="title title-btn" :disabled="loginBusy" @click="toggleLoginPicker">
         {{ pageTitles[page] }}
       </button>
       <span v-else class="title" data-tauri-drag-region>{{ pageTitles[page] }}</span>
@@ -298,6 +306,12 @@ function onAccountSaved() {
         <SuccessPage v-else-if="page === 'success'" :login="pendingLogin!" @saved="onAccountSaved" />
         <SettingsPage v-else-if="page === 'settings'" @back="page = 'main'" />
       </div>
+      <LoginMethodPicker
+        :open="pickerOpen && page === 'login' && locked === false"
+        :current="loginMode"
+        @pick="pickLoginMode"
+        @close="pickerOpen = false"
+      />
       <LockScreen v-if="locked" />
     </div>
 
