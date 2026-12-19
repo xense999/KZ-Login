@@ -960,7 +960,8 @@ async function supportAuthor() {
   justify-content: flex-start;
   gap: 10px;
   width: 100%;
-  padding: 8px;
+  /* 沒有副標題了，只靠一行字撐高度會擠在一起，上下多留一點 */
+  padding: 12px 8px;
   background: none;
   border: none;
   border-radius: 8px;
