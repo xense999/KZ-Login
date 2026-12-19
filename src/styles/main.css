@@ -88,10 +88,7 @@
     inset 0 1px 1px color-mix(in srgb, var(--text) 6%, transparent);
   /* 切換鈕選中的那格：一塊平的亮色塊，沒有陰影 */
   --seg-on:    var(--surface3);
-  --seg-shadow: 0 2px 8px rgb(0 0 0 / 0.22);
-  /* 切換鈕的槽：照久世管理器訂閱深色——凹下去的槽，選中那格浮起來 */
-  --seg-groove-bg:     var(--bg);
-  --seg-groove-shadow: inset 0 1px 2px rgb(0 0 0 / 0.1);
+  --seg-shadow: none;
   --on-primary: #12151d;
   --border:   rgb(255 255 255 / 0.09);
   --border2:  rgb(255 255 255 / 0.07);
