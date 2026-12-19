@@ -3,7 +3,6 @@ import { ref, computed, onMounted, onUnmounted, watch } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
-import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { getVersion } from "@tauri-apps/api/app";
 import { toast } from "../composables/useToast";
 import { useTheme } from "../composables/useTheme";
@@ -16,7 +15,7 @@ import HiddenKeyDialog from "../components/HiddenKeyDialog.vue";
 import SafeSettingsDialog from "../components/SafeSettingsDialog.vue";
 import PillToggle from "../components/PillToggle.vue";
 
-const AUTHOR_DISCORD = "xense999";
+const DEV_SERVER_URL = "https://discord.gg/eb7UhAUHnQ";
 const GITHUB_URL = "https://github.com/xense999";
 const KZ_MANA_URL = "https://github.com/xense999/kz-mana";
 
@@ -100,7 +99,6 @@ function closeResMenuOutside(e: PointerEvent) {
 
 const showAbout = ref(false);
 const appVersion = ref("");
-const discordCopied = ref(false);
 
 // 標題連點五下才顯示的暗門。限時是為了讓「隔幾天各點一下」不會累積成解鎖——
 // 只有刻意的連點才算。兩個暗門各自計數，交叉亂點不會互相湊數。
@@ -163,18 +161,6 @@ onMounted(async () => {
   try { gamePath.value = await invoke<string>("get_game_path"); } catch { /* ignore */ }
   try { appVersion.value = await getVersion(); } catch { /* ignore */ }
 });
-
-// Discord 沒有「用帳號加好友」的深層連結（深連結要數字 user ID，不是帳號），
-// 所以點一下就複製帳號並就地顯示「已複製」，使用者到 Discord 搜尋帳號即可加。
-async function contactDiscord() {
-  try {
-    await writeText(AUTHOR_DISCORD);
-    discordCopied.value = true;
-    setTimeout(() => { discordCopied.value = false; }, 2000);
-  } catch (e) {
-    toast(e instanceof Error ? e.message : String(e), { kind: "error" });
-  }
-}
 
 async function openUrl(url: string) {
   try { await invoke("open_url", { url }); } catch { /* ignore */ }
@@ -498,16 +484,13 @@ async function supportAuthor() {
             </div>
           </div>
           <div class="about-card">
-            <span class="about-card-label">聯繫作者</span>
-            <button class="contact-row" @click="contactDiscord">
+            <span class="about-card-label">開發伺服器</span>
+            <button class="contact-row" @click="openUrl(DEV_SERVER_URL)">
               <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
                 <path d="M20.3 4.9A19.8 19.8 0 0 0 15.4 3.4l-.24.5a18.3 18.3 0 0 1 4.34 1.35 16.4 16.4 0 0 0-5-1.58 18 18 0 0 0-3 0 16.4 16.4 0 0 0-5 1.58 18.3 18.3 0 0 1 4.34-1.35l-.24-.5A19.8 19.8 0 0 0 3.7 4.9C1.2 8.6.5 12.2.85 15.8a19.9 19.9 0 0 0 6.06 3.06l.73-1.13a13 13 0 0 1-2.05-.98l.5-.37a14.2 14.2 0 0 0 12.02 0l.5.37a13 13 0 0 1-2.05.98l.73 1.13a19.9 19.9 0 0 0 6.06-3.06c.42-4.17-.71-7.74-2.71-10.9ZM9.1 13.9c-.97 0-1.77-.9-1.77-2s.78-2 1.77-2 1.79.9 1.77 2c0 1.1-.79 2-1.77 2Zm5.8 0c-.97 0-1.77-.9-1.77-2s.78-2 1.77-2 1.79.9 1.77 2c0 1.1-.78 2-1.77 2Z"/>
               </svg>
               <span class="contact-text">
                 <span class="contact-name">Discord</span>
-                <span class="contact-sub" :class="{ copied: discordCopied }">
-                  {{ discordCopied ? "已複製 ✓" : `${AUTHOR_DISCORD} · 點擊複製帳號` }}
-                </span>
               </span>
             </button>
             <button class="contact-row" @click="openUrl(GITHUB_URL)">
@@ -998,7 +981,6 @@ async function supportAuthor() {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.contact-sub.copied { color: var(--primary-color); }
 
 /* ── 底部按鈕 ── */
 .bottom-bar {
