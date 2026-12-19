@@ -22,7 +22,7 @@ const KZ_MANA_URL = "https://github.com/xense999/kz-mana";
 
 const emit = defineEmits<{ back: [] }>();
 
-const { theme, setTheme } = useTheme();
+const { theme, setTheme, classic, setClassic } = useTheme();
 function toggleTheme() {
   setTheme(theme.value === "dark" ? "neutral" : "dark");
 }
@@ -293,15 +293,31 @@ async function supportAuthor() {
       <div class="card lg">
         <div class="row">
           <span class="row-title tappable" @click="onThemeTitleTap">主題</span>
-          <button type="button" class="theme-btn" data-tip="切換亮色／暗色" aria-label="切換亮色／暗色" @click="toggleTheme">
-            <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="4.5" fill="currentColor" />
-              <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
-            </svg>
-            <svg class="moon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a8.5 8.5 0 1 0 11.1 11.1z" />
-            </svg>
-          </button>
+          <div class="theme-btns">
+            <button type="button" class="theme-btn" data-tip="切換亮色／暗色" aria-label="切換亮色／暗色" @click="toggleTheme">
+              <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="4.5" fill="currentColor" />
+                <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+              </svg>
+              <svg class="moon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a8.5 8.5 0 1 0 11.1 11.1z" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              class="theme-btn fog"
+              data-tip="切換經典配色"
+              aria-label="切換經典配色"
+              :aria-pressed="classic"
+              @click="setClassic(!classic)"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                <path d="M4 8h16" />
+                <path d="M4 12h16" stroke-opacity="0.75" />
+                <path d="M4 16h16" stroke-opacity="0.5" />
+              </svg>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -554,6 +570,9 @@ async function supportAuthor() {
 }
 .theme-btn .sun { color: color-mix(in srgb, var(--primary-color) 65%, var(--surface)); }
 .theme-btn .moon { color: var(--primary-color); }
+/* 開關都長一樣：換了配色整頁就變了，按鈕本身不另外標示（使用者拍板） */
+.theme-btns { display: flex; gap: 10px; }
+.theme-btn.fog { color: var(--primary-color); }
 :root:not([data-theme="dark"]) .theme-btn .moon { opacity: 0; transform: rotate(-90deg) scale(0.4); }
 :root[data-theme="dark"] .theme-btn .sun { opacity: 0; transform: rotate(90deg) scale(0.4); }
 

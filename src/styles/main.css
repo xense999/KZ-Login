@@ -130,6 +130,83 @@
   --switch-knob-shadow: 0 2px 8px rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.16), inset 0 -1px 0 rgb(255 255 255 / 0.13),
     inset 0 0 0 1px rgb(255 255 255 / 0.06);
 }
+/* ── 經典配色（v3.2.3 以前的配色）── 淺色、深色各有一個開關，開了就蓋在上面兩組之上。
+   只列跟新配色不一樣的值，數值原封照搬舊版，不要另外調 */
+:root[data-variant="classic"]:not([data-theme="dark"]) {
+  --s-1: #dfe4ed;
+  --s-2: #e7ebf2;
+  --s-3: #eef1f6;
+  --s-4: #f2f4f9;
+  --s-5: #fcfdfe;
+  --s-6: #ffffff;
+  --border: rgba(20, 40, 80, 0.14);
+  --border2: rgba(20, 40, 80, 0.11);
+  --text: rgba(10, 20, 40, 0.90);
+  --text2: rgba(10, 20, 40, 0.70);
+  --text3: rgba(10, 20, 40, 0.54);
+  --edge: rgba(20, 40, 80, 0.22);
+  --hover-tint: rgba(20, 40, 80, 0.05);
+  --input-bg: rgba(20, 40, 80, 0.04);
+  --input-border: rgba(20, 40, 80, 0.12);
+  --ctx-menu-bg: rgb(255 255 255 / 0.96);
+  --card-shadow: 0 1px 3px rgba(0,0,0,0.08), 0 0 0 1px rgba(0,0,0,0.05);
+  --scrollbar: rgba(20, 40, 80, 0.16);
+  --titlebar-bg: rgb(223 228 237 / 0.88);
+  --primary-color: #334155;
+  --primary-bg: rgba(51, 65, 85, 0.10);
+  --primary-bg-hover: rgba(51, 65, 85, 0.16);
+  --primary-border: rgba(51, 65, 85, 0.28);
+  --interactive-active-bg: rgba(51, 65, 85, 0.08);
+  --blue: #334155;
+  --last-used: #334155;
+  --glass: rgba(20, 40, 80, 0.04);
+  --glass-hover: rgba(20, 40, 80, 0.06);
+  --ctx-hover: rgba(20, 40, 80, 0.05);
+  --ctx-sep-color: rgba(20, 40, 80, 0.07);
+  --spin-track: rgba(20, 40, 80, 0.14);
+  --pill-hover-border: rgba(20, 40, 80, 0.16);
+}
+
+:root[data-theme="dark"][data-variant="classic"] {
+  /* 舊版選中格是平的 surface3 色塊、白字 */
+  --bg: #131924;
+  --surface: #1a222f;
+  --surface2: #131924;
+  --surface3: #28313e;
+  --bar: #131924;
+  --float: #1a222f;
+  --seg-on: var(--surface3);
+  --seg-shadow: none;
+  --border: rgba(170, 195, 235, 0.18);
+  --border2: rgba(170, 195, 235, 0.11);
+  --text: rgba(232, 238, 250, 0.95);
+  --text2: rgba(232, 238, 250, 0.80);
+  --text3: rgba(232, 238, 250, 0.58);
+  --edge: rgba(170, 195, 235, 0.28);
+  --hover-tint: rgba(160, 190, 230, 0.06);
+  --input-bg: rgba(160, 190, 230, 0.07);
+  --input-border: rgba(170, 195, 235, 0.18);
+  --ctx-menu-bg: #1a222f;
+  --card-shadow: 0 2px 10px rgba(0,0,0,0.55), 0 0 0 1px rgba(170,195,235,0.08);
+  --scrollbar: rgba(170, 195, 235, 0.18);
+  --titlebar-bg: rgba(11, 18, 31, 0.88);
+  --primary-color: #3dd6c3;
+  --primary-bg: rgba(61, 214, 195, 0.12);
+  --primary-bg-hover: rgba(61, 214, 195, 0.18);
+  --primary-border: rgba(61, 214, 195, 0.35);
+  --interactive-active-bg: rgba(61, 214, 195, 0.12);
+  --blue: #3dd6c3;
+  --last-used: #3dd6c3;
+  --glass: rgba(160, 190, 230, 0.06);
+  --glass-hover: rgba(160, 190, 230, 0.10);
+  --ctx-hover: rgba(160, 190, 230, 0.08);
+  --ctx-sep-color: rgba(170, 195, 235, 0.09);
+  --spin-track: rgba(170, 195, 235, 0.20);
+  --pill-hover-border: rgba(170, 195, 235, 0.20);
+  --seg-on-text: var(--text);
+  --on-primary: #fff;
+}
+
 
 html, body, #app {
   width: 100%;
