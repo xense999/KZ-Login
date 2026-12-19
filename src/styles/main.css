@@ -19,7 +19,7 @@
   --bar:      var(--s-2);
   /* 程式內的小視窗（設定、確認框）：比卡片再亮一階，從遮罩上浮出來 */
   --float:    var(--s-6);
-  /* Cards sit one step brighter than before so they stand off the background (user picked this). */
+  /* Light cards sit one step brighter than before so they stand off the background (user picked this; dark stays). */
   --surface:  var(--s-6);
   --surface2: var(--s-4);
   /* 按下去／選中的那一格：比凹槽深，往梯度深的那頭拿 */
@@ -78,12 +78,12 @@
 /* ── 暗色主題 ── 久世管理器訂閱深色（海軍藍＋天藍強調色）*/
 :root[data-theme="dark"] {
   --bg:       #182132;
-  --surface:  #283553;
+  --surface:  #222d45;
   --surface2: #1d273b;
   --surface3: #2a3651;
   /* 底部按鈕列、程式內小視窗：暗色維持原本的做法，分別跟頁面、卡片同色 */
   --bar:      #182132;
-  --float:    #283553;
+  --float:    #222d45;
   /* 凹槽：開關、切換鈕、下拉選單共用同一個底與內框 */
   --trough:      color-mix(in srgb, var(--text) 2%, transparent);
   --trough-ring: inset 0 0 0 1px color-mix(in srgb, var(--text) 8%, transparent),
