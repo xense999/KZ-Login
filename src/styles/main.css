@@ -90,7 +90,7 @@
   /* 切換鈕選中的那格：天藍實心＋深色字，帶一點天藍光暈（使用者從候選裡選的 C）。
      海軍藍底上用 surface3 的平色塊幾乎看不見選了哪個 */
   --seg-on:    var(--primary-color);
-  --seg-shadow: 0 2px 8px rgb(134 184 255 / 0.25);
+  --seg-shadow: 0 2px 8px rgb(134 184 255 / 0.12);
   --seg-on-text: var(--on-primary);
   --on-primary: #12151d;
   --border:   rgb(255 255 255 / 0.09);
