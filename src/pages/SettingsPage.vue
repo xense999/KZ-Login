@@ -499,7 +499,6 @@ async function supportAuthor() {
               </svg>
               <span class="contact-text">
                 <span class="contact-name">GitHub</span>
-                <span class="contact-sub">xense999</span>
               </span>
             </button>
           </div>
