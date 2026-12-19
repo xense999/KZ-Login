@@ -533,7 +533,8 @@ async function supportAuthor() {
   height: 36px;
   padding: 0;
   border-radius: 50%;
-  border: 1px solid var(--border);
+  /* --border 在這顆小圓上太淡，看不出是按鈕 */
+  border: 1px solid color-mix(in srgb, var(--text) 22%, transparent);
   background: var(--surface);
   overflow: hidden;
   transition: transform 0.2s cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 0.2s cubic-bezier(0.2, 0.7, 0.2, 1);

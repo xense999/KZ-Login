@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed } from "vue";
+import { ref, computed, watch } from "vue";
 import { writeText, readText } from "@tauri-apps/plugin-clipboard-manager";
 import { invoke } from "@tauri-apps/api/core";
 import { toast } from "../composables/useToast";
@@ -13,15 +13,38 @@ import { useSafeMode } from "../composables/useSafeMode";
 import ExportProgress from "../components/ExportProgress.vue";
 
 const HUES = [210, 150, 270, 35, 0, 190];
-function hue(id: string) {
+// 右鍵選單裡可以挑的頭像底色：自動分配的那六個再加一個粉紅
+const AVATAR_HUES = [...HUES, 320];
+const AVATAR_MEMORY_KEY = "kusei:avatar_memory";
+
+// 帳號每次重新加入 id 都是新的，所以跟別名一樣用遊戲帳號組合當 key 記住選過的底色
+const avatarMemory = ref<Record<string, number>>(JSON.parse(localStorage.getItem(AVATAR_MEMORY_KEY) ?? "{}"));
+const gameSetKey = (acc: BeanfunAccount) => acc.gameAccounts.map(g => g.sid).sort().join("|");
+
+function hue(acc: BeanfunAccount) {
+  const picked = avatarMemory.value[gameSetKey(acc)];
+  if (picked !== undefined) return picked;
   let h = 0;
-  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) & 0xffff;
+  for (let i = 0; i < acc.id.length; i++) h = (h * 31 + acc.id.charCodeAt(i)) & 0xffff;
   return HUES[h % HUES.length];
+}
+
+function setAvatarHue(accountId: string, h: number) {
+  const acc = store.accounts.find(a => a.id === accountId);
+  closeContextMenu();
+  if (!acc) return;
+  avatarMemory.value = { ...avatarMemory.value, [gameSetKey(acc)]: h };
+  localStorage.setItem(AVATAR_MEMORY_KEY, JSON.stringify(avatarMemory.value));
 }
 
 defineEmits<{ addAccount: []; reauth: [string] }>();
 
 const store = useAccountsStore();
+
+// 安全模式「忘記全部」會把帳號跟記憶一起清掉；帳號清空時重讀一次，免得舊顏色還留在畫面這邊
+watch(() => store.accounts.length === 0, (empty) => {
+  if (empty) avatarMemory.value = JSON.parse(localStorage.getItem(AVATAR_MEMORY_KEY) ?? "{}");
+});
 const expanded = ref<Set<string>>(new Set());
 
 // accountId 是 null＝在帳號以外的地方按的右鍵，選單裡只有「進入安全模式」。
@@ -33,7 +56,7 @@ const canQuickLock = computed(() => quickLock.value && hasPin.value);
 const menuStyle = computed(() => {
   if (!contextMenu.value) return {};
   const { x, y, accountId } = contextMenu.value;
-  return accountId !== null ? contextMenuStyle(x, y, 2, 1) : contextMenuStyle(x, y, 1);
+  return accountId !== null ? contextMenuStyle(x, y, 4, 2) : contextMenuStyle(x, y, 1);
 });
 
 function openContextMenu(e: MouseEvent, accountId: string) {
@@ -662,7 +685,7 @@ function cleanError(msg: string): string {
         <!-- 頭像就是開啟帳號瀏覽器的按鈕；hover 才浮出地球圖示，平時保持頭像原貌 -->
         <button class="av" :disabled="!acc.token || openingBrowser.has(acc.id)"
           :data-tip="acc.token ? '開啟帳號瀏覽器' : '已斷線，請重新登入'"
-          :style="{ background: `hsl(${hue(acc.id)},40%,18%)`, color: `hsl(${hue(acc.id)},70%,70%)` }"
+          :style="{ background: `hsl(${hue(acc)},40%,18%)`, color: `hsl(${hue(acc)},70%,70%)` }"
           @click.stop="openBrowser(acc)">
           <img src="/avatar.png" class="av-icon" />
           <span v-if="openingBrowser.has(acc.id)" class="av-overlay busy">
@@ -839,6 +862,14 @@ function cleanError(msg: string): string {
             重新命名
           </button>
           <div class="ctx-sep"></div>
+          <div class="ctx-caption">頭像底色</div>
+          <div class="ctx-swatches">
+            <button v-for="h in AVATAR_HUES" :key="h" class="ctx-swatch"
+              :class="{ on: hue(store.accounts.find(a => a.id === contextMenu!.accountId)!) === h }"
+              :style="{ background: `hsl(${h},40%,18%)`, color: `hsl(${h},70%,70%)` }"
+              @click="setAvatarHue(contextMenu.accountId, h)"></button>
+          </div>
+          <div class="ctx-sep"></div>
           <button class="ctx-item danger" @click="deleteAccount(contextMenu.accountId)">
             帳號登出
           </button>
@@ -986,6 +1017,21 @@ function cleanError(msg: string): string {
 .av-icon {
   width: 100%; height: 100%; object-fit: cover;
 }
+
+.ctx-caption {
+  padding: 7px 10px 0; font-size: 12px; line-height: 17px; color: var(--text3);
+}
+.ctx-swatches {
+  display: flex; gap: 3px; padding: 4px 10px 7px;
+}
+.ctx-swatch {
+  width: 16px; height: 16px; flex: none; padding: 0;
+  border: none; border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+  transition: transform 0.12s;
+}
+.ctx-swatch:hover { transform: scale(1.15); }
+.ctx-swatch.on { box-shadow: inset 0 0 0 1.5px currentColor, 0 0 0 2px var(--ctx-menu-bg), 0 0 0 3.5px var(--text2); }
 
 /* 蓋在頭像上的地球圖示：只在 hover 浮出，讓頭像平時維持原本的樣子 */
 .av-overlay {
