@@ -31,6 +31,9 @@
   --seg-on:    var(--surface3);
   /* 不加陰影，四周的留白才乾淨 */
   --seg-shadow: none;
+  --seg-groove-bg:     transparent;
+  --seg-groove-shadow: inset 0 0 0 1px var(--border);
+  --on-primary: #fff;
   --border:   rgba(20, 40, 80, 0.14);
   --border2:  rgba(20, 40, 80, 0.11);
   --text:     rgba(10, 20, 40, 0.90);
@@ -70,56 +73,60 @@
     inset 0 -1px 0 rgb(0 0 0 / 0.04);
 }
 
-/* ── 暗色主題 ── slate 深藍 */
+/* ── 暗色主題 ── 久世管理器訂閱深色（海軍藍＋天藍強調色）*/
 :root[data-theme="dark"] {
-  --bg:       #131924;
-  --surface:  #1a222f;
-  --surface2: #131924;
-  --surface3: #28313e;
+  --bg:       #182132;
+  --surface:  #222d45;
+  --surface2: #1d273b;
+  --surface3: #2a3651;
   /* 底部按鈕列、程式內小視窗：暗色維持原本的做法，分別跟頁面、卡片同色 */
-  --bar:      #131924;
-  --float:    #1a222f;
+  --bar:      #182132;
+  --float:    #222d45;
   /* 凹槽：開關、切換鈕、下拉選單共用同一個底與內框 */
   --trough:      color-mix(in srgb, var(--text) 2%, transparent);
   --trough-ring: inset 0 0 0 1px color-mix(in srgb, var(--text) 8%, transparent),
     inset 0 1px 1px color-mix(in srgb, var(--text) 6%, transparent);
   /* 切換鈕選中的那格：一塊平的亮色塊，沒有陰影 */
   --seg-on:    var(--surface3);
-  --seg-shadow: none;
-  --border:   rgba(170, 195, 235, 0.18);
-  --border2:  rgba(170, 195, 235, 0.11);
-  --text:     rgba(232, 238, 250, 0.95);
-  --text2:    rgba(232, 238, 250, 0.80);
-  --text3:    rgba(232, 238, 250, 0.58);
-  --edge:     rgba(170, 195, 235, 0.28);
-  --hover-tint:   rgba(160, 190, 230, 0.06);
-  --input-bg:     rgba(160, 190, 230, 0.07);
-  --input-border: rgba(170, 195, 235, 0.18);
-  --ctx-menu-bg:  #1a222f;
+  --seg-shadow: 0 2px 8px rgb(0 0 0 / 0.22);
+  /* 切換鈕的槽：照久世管理器訂閱深色——凹下去的槽，選中那格浮起來 */
+  --seg-groove-bg:     var(--bg);
+  --seg-groove-shadow: inset 0 1px 2px rgb(0 0 0 / 0.1);
+  --on-primary: #12151d;
+  --border:   rgb(255 255 255 / 0.09);
+  --border2:  rgb(255 255 255 / 0.07);
+  --text:     #e4e8f2;
+  --text2:    #aab1c3;
+  --text3:    #7d8598;
+  --edge:     rgb(255 255 255 / 0.14);
+  --hover-tint:   rgb(255 255 255 / 0.05);
+  --input-bg:     rgb(255 255 255 / 0.05);
+  --input-border: rgb(255 255 255 / 0.14);
+  --ctx-menu-bg:  #2a3651;
   --ctx-shadow:   0 8px 32px rgba(0,0,0,0.7), 0 2px 8px rgba(0,0,0,0.4);
-  --card-shadow:  0 2px 10px rgba(0,0,0,0.55), 0 0 0 1px rgba(170,195,235,0.08);
+  --card-shadow:  inset 0 1px 0 rgb(255 255 255 / 0.04), 0 10px 26px rgb(0 0 0 / 0.28);
   --card-filter:  none;
   --card-border:  none;
-  --scrollbar:    rgba(170, 195, 235, 0.18);
-  --titlebar-bg:  rgba(11, 18, 31, 0.88);
+  --scrollbar:    rgb(255 255 255 / 0.16);
+  --titlebar-bg:  rgb(15 22 35 / 0.88);
   --titlebar-blur: blur(20px) saturate(160%);
-  --primary-color:    #3dd6c3;
-  --primary-bg:       rgba(61, 214, 195, 0.12);
-  --primary-bg-hover: rgba(61, 214, 195, 0.18);
-  --primary-border:   rgba(61, 214, 195, 0.35);
-  --interactive-active-bg: rgba(61, 214, 195, 0.12);
+  --primary-color:    #86b8ff;
+  --primary-bg:       rgb(134 184 255 / 0.12);
+  --primary-bg-hover: rgb(134 184 255 / 0.18);
+  --primary-border:   rgb(134 184 255 / 0.35);
+  --interactive-active-bg: rgb(134 184 255 / 0.12);
   --green: #30d158;
   --warn:  #ff9f0a;
   --red:   #ff453a;
-  --blue:  #3dd6c3;
+  --blue:  #86b8ff;
   --amber: #ff9f0a;
-  --last-used: #3dd6c3;
-  --glass:      rgba(160, 190, 230, 0.06);
-  --glass-hover: rgba(160, 190, 230, 0.10);
-  --ctx-hover:       rgba(160, 190, 230, 0.08);
-  --ctx-sep-color:   rgba(170, 195, 235, 0.09);
-  --spin-track:      rgba(170, 195, 235, 0.20);
-  --pill-hover-border: rgba(170, 195, 235, 0.20);
+  --last-used: #86b8ff;
+  --glass:      rgb(255 255 255 / 0.05);
+  --glass-hover: rgb(255 255 255 / 0.09);
+  --ctx-hover:       rgb(255 255 255 / 0.07);
+  --ctx-sep-color:   rgb(255 255 255 / 0.08);
+  --spin-track:      rgb(255 255 255 / 0.16);
+  --pill-hover-border: rgb(255 255 255 / 0.18);
   --switch-knob-shadow: 0 2px 8px rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.16), inset 0 -1px 0 rgb(255 255 255 / 0.13),
     inset 0 0 0 1px rgb(255 255 255 / 0.06);
 }

@@ -6,7 +6,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { getVersion } from "@tauri-apps/api/app";
 import { toast } from "../composables/useToast";
-import { useTheme, type Theme } from "../composables/useTheme";
+import { useTheme } from "../composables/useTheme";
 import { useMainAction, type MainAction } from "../composables/useMainAction";
 import { useDiscordShare } from "../composables/useDiscord";
 import { useMinimizeMode } from "../composables/useMinimizeMode";
@@ -23,10 +23,9 @@ const KZ_MANA_URL = "https://github.com/xense999/kz-mana";
 const emit = defineEmits<{ back: [] }>();
 
 const { theme, setTheme } = useTheme();
-const THEME_OPTIONS: { value: Theme; label: string }[] = [
-  { value: "neutral", label: "亮色" },
-  { value: "dark", label: "暗色" },
-];
+function toggleTheme() {
+  setTheme(theme.value === "dark" ? "neutral" : "dark");
+}
 const { mainAction, setMainAction } = useMainAction();
 
 // 主畫面在另一頁，切換的結果當下看不到，所以就地說一聲那顆按鈕變成什麼了。
@@ -294,7 +293,15 @@ async function supportAuthor() {
       <div class="card lg">
         <div class="row">
           <span class="row-title tappable" @click="onThemeTitleTap">主題</span>
-          <PillToggle :model-value="theme" :options="THEME_OPTIONS" @update:model-value="setTheme" />
+          <button type="button" class="theme-btn" data-tip="切換亮色／暗色" aria-label="切換亮色／暗色" @click="toggleTheme">
+            <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4.5" fill="currentColor" />
+              <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+            </svg>
+            <svg class="moon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a8.5 8.5 0 1 0 11.1 11.1z" />
+            </svg>
+          </button>
         </div>
       </div>
 
@@ -435,7 +442,7 @@ async function supportAuthor() {
       <button class="btn-save" :class="{ done: saved }" @click="save">
         {{ saved ? "已儲存 ✓" : "儲存" }}
       </button>
-      <button class="btn-heart" @click="supportAuthor" data-tip="請作者喝杯咖啡">
+      <button class="btn-heart" @click="supportAuthor" data-tip="支持久世繼續開發軟體">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
           <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
         </svg>
@@ -518,6 +525,37 @@ async function supportAuthor() {
 </template>
 
 <style scoped>
+/* Same sun/moon toggle as the kuze-site header (.mode), scaled to the 36px settings row */
+.theme-btn {
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  overflow: hidden;
+  transition: transform 0.2s cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 0.2s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.theme-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--card-shadow);
+}
+.theme-btn svg {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  margin: -9px;
+  transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.3s;
+}
+.theme-btn .sun { color: #e8a13a; }
+.theme-btn .moon { color: #86b8ff; }
+:root:not([data-theme="dark"]) .theme-btn .moon { opacity: 0; transform: rotate(-90deg) scale(0.4); }
+:root[data-theme="dark"] .theme-btn .sun { opacity: 0; transform: rotate(90deg) scale(0.4); }
+
 .settings-page {
   display: flex;
   flex-direction: column;
@@ -897,7 +935,7 @@ async function supportAuthor() {
 .btn-update:hover:not(:disabled) { background: var(--glass-hover); color: var(--text); }
 .btn-update:disabled { opacity: 0.55; }
 .btn-update.ready {
-  color: #fff;
+  color: var(--on-primary);
   background: var(--primary-color);
   border-color: var(--primary-color);
 }

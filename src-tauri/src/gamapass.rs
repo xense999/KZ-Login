@@ -623,7 +623,7 @@ const AUTOFILL_JS: &str = r##"(() => {
       tag.id = "__kz_tag";
       tag.setAttribute("style",
         "position:fixed;left:0;right:0;top:0;z-index:2147483000;padding:6px 10px;" +
-        "background:#131924;color:#3dd6c3;font:12px/1.5 system-ui,sans-serif;" +
+        "background:#182132;color:#86b8ff;font:12px/1.5 system-ui,sans-serif;" +
         "text-align:center;pointer-events:none");
       document.body.appendChild(tag);
     }
