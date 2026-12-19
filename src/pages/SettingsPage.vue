@@ -510,7 +510,6 @@ async function supportAuthor() {
               </svg>
               <span class="contact-text">
                 <span class="contact-name">久世管理器</span>
-                <span class="contact-sub">xense999</span>
               </span>
             </button>
           </div>
@@ -973,13 +972,6 @@ async function supportAuthor() {
 .contact-row svg { flex-shrink: 0; color: var(--text2); }
 .contact-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .contact-name { font-size: 13px; font-weight: 500; color: var(--text); }
-.contact-sub {
-  font-size: 11px;
-  color: var(--text3);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
 /* ── 底部按鈕 ── */
 .bottom-bar {
