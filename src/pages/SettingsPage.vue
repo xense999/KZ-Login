@@ -1005,4 +1005,18 @@ async function supportAuthor() {
   border-color: rgba(50,215,75,0.20);
   color: var(--green);
 }
+/* Apple-style squircle corners across the page (user's call). A squircle reads smaller than a circular
+   arc of the same value, so each radius is about 1.7x. Circles and pills keep their shape; without
+   support the radii above stay. */
+@supports (corner-shape: squircle) {
+  .card, .res-btn, .res-menu, .res-row, .path-input, .btn-browse, .btn-heart, .btn-info, .btn-save,
+  .about-window, .about-close, .about-card, .btn-update, .contact-row,
+  :deep(.pilltoggle), :deep(.pilltoggle .knob), :deep(.pilltoggle button) { corner-shape: squircle; }
+  .card, .btn-heart, .btn-info, .btn-save { border-radius: 20px; }
+  .about-window { border-radius: 24px; }
+  .res-menu, .about-card { border-radius: 17px; }
+  .res-btn, .path-input, .btn-browse, .btn-update, .contact-row, :deep(.pilltoggle) { border-radius: 14px; }
+  .res-row, .btn-browse.sm { border-radius: 12px; }
+  .about-close, :deep(.pilltoggle .knob), :deep(.pilltoggle button) { border-radius: 10px; }
+}
 </style>
