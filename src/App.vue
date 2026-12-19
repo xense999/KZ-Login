@@ -73,7 +73,7 @@ function onAddAccount() {
 }
 
 const pickerOpen = ref(false);
-watch([page, loginBusy], () => { pickerOpen.value = false; });
+watch([page, loginBusy, locked], () => { pickerOpen.value = false; });
 
 function toggleLoginPicker() {
   if (loginBusy.value) return;
