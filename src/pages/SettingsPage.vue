@@ -552,7 +552,7 @@ async function supportAuthor() {
   margin: -9px;
   transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.3s;
 }
-.theme-btn .sun { color: var(--primary-color); }
+.theme-btn .sun { color: color-mix(in srgb, var(--primary-color) 65%, var(--surface)); }
 .theme-btn .moon { color: var(--primary-color); }
 :root:not([data-theme="dark"]) .theme-btn .moon { opacity: 0; transform: rotate(-90deg) scale(0.4); }
 :root[data-theme="dark"] .theme-btn .sun { opacity: 0; transform: rotate(90deg) scale(0.4); }
