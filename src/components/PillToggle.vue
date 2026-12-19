@@ -77,9 +77,10 @@ button {
   font-weight: 500;
   color: var(--text);
   white-space: nowrap;
-  transition: font-weight 0.2s ease;
+  transition: font-weight 0.2s ease, color 0.2s ease;
 }
 button.on {
   font-weight: 700;
+  color: var(--seg-on-text);
 }
 </style>
