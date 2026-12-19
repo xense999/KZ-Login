@@ -1131,7 +1131,9 @@ function cleanError(msg: string): string {
 
 
 .err-row  { font-size: 11px; color: var(--warn);  padding: 5px 13px 7px 20px; }
-.sent-row { font-size: 11px; color: var(--text3); padding: 5px 13px 7px 20px; font-variant-numeric: tabular-nums; }
+/* The row above already leaves 9px under its buttons, so the hint takes less on top than below:
+   that centres the text between the buttons and the divider (measured, it sat 4px low). */
+.sent-row { font-size: 11px; color: var(--text3); padding: 1px 13px 11px 20px; font-variant-numeric: tabular-nums; }
 
 /* Bottom bar buttons */
 .btn-add {
