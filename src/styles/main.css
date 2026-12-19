@@ -8,7 +8,7 @@
 :root {
   /* 面的梯度：六階，s-1 最深、s-6 最亮，全部掛在同一個色相（230）上。下面的語意 token
      一律引用它，不另外寫色碼——照久世管理器的做法，階數夠多每一階才不必拉得很開。
-     標題列 s-1 → 底部按鈕列 s-2 → 畫布 s-3 → 凹槽 s-4 → 卡片 s-5 → 浮層 s-6 */
+     標題列 s-1 → 底部按鈕列 s-2 → 畫布 s-3 → 凹槽 s-4 → 卡片、浮層 s-6（s-5 留給經典配色的卡片） */
   --s-1: hsl(230 57% 90%);
   --s-2: hsl(230 60% 93%);
   --s-3: hsl(230 61% 95%);
@@ -17,7 +17,8 @@
   --s-6: hsl(230 85% 100%);
   --bg:       var(--s-3);
   --bar:      var(--s-2);
-  /* 程式內的小視窗（設定、確認框）：比卡片再亮一階，從遮罩上浮出來 */
+  /* In-app windows (settings, confirmations) share the card colour; the scrim behind them and their
+     shadow are what lift them off the page. */
   --float:    var(--s-6);
   /* Light cards sit one step brighter than before so they stand off the background (user picked this; dark stays). */
   --surface:  var(--s-6);
