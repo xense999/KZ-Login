@@ -12,28 +12,27 @@ import { useGameResolution } from "../composables/useGameResolution";
 import { useSafeMode } from "../composables/useSafeMode";
 import ExportProgress from "../components/ExportProgress.vue";
 
-const HUES = [210, 150, 270, 35, 0, 190];
-// 右鍵選單裡可以挑的頭像底色：自動分配的那六個再加一個粉紅
-const AVATAR_HUES = [...HUES, 320];
+// 頭像底色：莫蘭迪色（灰調、低彩度），自動分配跟右鍵選單挑的都是這一組
+const AVATAR_COLORS = ["#8a9bab", "#93a594", "#c2a39e", "#b5a089", "#9f94a9", "#8ea8a4", "#c09a80"];
 const AVATAR_MEMORY_KEY = "kusei:avatar_memory";
 
 // 帳號每次重新加入 id 都是新的，所以跟別名一樣用遊戲帳號組合當 key 記住選過的底色
-const avatarMemory = ref<Record<string, number>>(JSON.parse(localStorage.getItem(AVATAR_MEMORY_KEY) ?? "{}"));
+const avatarMemory = ref<Record<string, string>>(JSON.parse(localStorage.getItem(AVATAR_MEMORY_KEY) ?? "{}"));
 const gameSetKey = (acc: BeanfunAccount) => acc.gameAccounts.map(g => g.sid).sort().join("|");
 
-function hue(acc: BeanfunAccount) {
+function avatarColor(acc: BeanfunAccount) {
   const picked = avatarMemory.value[gameSetKey(acc)];
-  if (picked !== undefined) return picked;
+  if (AVATAR_COLORS.includes(picked)) return picked;
   let h = 0;
   for (let i = 0; i < acc.id.length; i++) h = (h * 31 + acc.id.charCodeAt(i)) & 0xffff;
-  return HUES[h % HUES.length];
+  return AVATAR_COLORS[h % AVATAR_COLORS.length];
 }
 
-function setAvatarHue(accountId: string, h: number) {
+function setAvatarColor(accountId: string, color: string) {
   const acc = store.accounts.find(a => a.id === accountId);
   closeContextMenu();
   if (!acc) return;
-  avatarMemory.value = { ...avatarMemory.value, [gameSetKey(acc)]: h };
+  avatarMemory.value = { ...avatarMemory.value, [gameSetKey(acc)]: color };
   localStorage.setItem(AVATAR_MEMORY_KEY, JSON.stringify(avatarMemory.value));
 }
 
@@ -685,7 +684,7 @@ function cleanError(msg: string): string {
         <!-- 頭像就是開啟帳號瀏覽器的按鈕；hover 才浮出地球圖示，平時保持頭像原貌 -->
         <button class="av" :disabled="!acc.token || openingBrowser.has(acc.id)"
           :data-tip="acc.token ? '開啟帳號瀏覽器' : '已斷線，請重新登入'"
-          :style="{ background: `hsl(${hue(acc)},40%,18%)`, color: `hsl(${hue(acc)},70%,70%)` }"
+          :style="{ background: avatarColor(acc) }"
           @click.stop="openBrowser(acc)">
           <img src="/avatar.png" class="av-icon" />
           <span v-if="openingBrowser.has(acc.id)" class="av-overlay busy">
@@ -864,10 +863,10 @@ function cleanError(msg: string): string {
           <div class="ctx-sep"></div>
           <div class="ctx-caption">頭像底色</div>
           <div class="ctx-swatches">
-            <button v-for="h in AVATAR_HUES" :key="h" class="ctx-swatch"
-              :class="{ on: hue(store.accounts.find(a => a.id === contextMenu!.accountId)!) === h }"
-              :style="{ background: `hsl(${h},40%,18%)`, color: `hsl(${h},70%,70%)` }"
-              @click="setAvatarHue(contextMenu.accountId, h)"></button>
+            <button v-for="c in AVATAR_COLORS" :key="c" class="ctx-swatch"
+              :class="{ on: avatarColor(store.accounts.find(a => a.id === contextMenu!.accountId)!) === c }"
+              :style="{ background: c }"
+              @click="setAvatarColor(contextMenu.accountId, c)"></button>
           </div>
           <div class="ctx-sep"></div>
           <button class="ctx-item danger" @click="deleteAccount(contextMenu.accountId)">
@@ -1027,11 +1026,10 @@ function cleanError(msg: string): string {
 .ctx-swatch {
   width: 16px; height: 16px; flex: none; padding: 0;
   border: none; border-radius: 50%;
-  box-shadow: inset 0 0 0 1.5px currentColor;
   transition: transform 0.12s;
 }
 .ctx-swatch:hover { transform: scale(1.15); }
-.ctx-swatch.on { box-shadow: inset 0 0 0 1.5px currentColor, 0 0 0 2px var(--ctx-menu-bg), 0 0 0 3.5px var(--text2); }
+.ctx-swatch.on { box-shadow: 0 0 0 2px var(--ctx-menu-bg), 0 0 0 3.5px var(--text2); }
 
 /* 蓋在頭像上的地球圖示：只在 hover 浮出，讓頭像平時維持原本的樣子 */
 .av-overlay {
