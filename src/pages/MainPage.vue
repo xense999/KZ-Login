@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, watch } from "vue";
+import { ref, computed } from "vue";
 import { writeText, readText } from "@tauri-apps/plugin-clipboard-manager";
 import { invoke } from "@tauri-apps/api/core";
 import { toast } from "../composables/useToast";
@@ -11,39 +11,27 @@ import { contextMenuStyle } from "../composables/contextMenu";
 import { useGameResolution } from "../composables/useGameResolution";
 import { useSafeMode } from "../composables/useSafeMode";
 import ExportProgress from "../components/ExportProgress.vue";
+import { useTheme, type Theme } from "../composables/useTheme";
 
-// 頭像底色：莫蘭迪色（灰調、低彩度），自動分配跟右鍵選單挑的都是這一組
-const AVATAR_COLORS = ["#8a9bab", "#93a594", "#c2a39e", "#b5a089", "#9f94a9", "#8ea8a4", "#c09a80"];
-const AVATAR_MEMORY_KEY = "kusei:avatar_memory";
+// 頭像底色：六個色系（藍、綠、紫、玫瑰粉、青、珊瑚紅），亮色壓深一點、暗色調亮一點，
+// 在各自的卡片上都看得清楚。避開黃、橘、米色——兔子本身是奶油黃，會糊在一起。
+// 照帳號 id 分配第幾個，所以切換主題時同一個帳號換成同色系的另一個深淺
+const AVATAR_COLORS: Record<Theme, string[]> = {
+  neutral: ["hsl(218 30% 52%)", "hsl(155 22% 45%)", "hsl(260 22% 57%)", "hsl(340 26% 55%)", "hsl(188 26% 45%)", "hsl(8 30% 56%)"],
+  dark: ["hsl(215 36% 68%)", "hsl(155 22% 62%)", "hsl(258 28% 72%)", "hsl(340 32% 70%)", "hsl(188 26% 60%)", "hsl(10 36% 68%)"],
+};
+const { theme } = useTheme();
 
-// 帳號每次重新加入 id 都是新的，所以跟別名一樣用遊戲帳號組合當 key 記住選過的底色
-const avatarMemory = ref<Record<string, string>>(JSON.parse(localStorage.getItem(AVATAR_MEMORY_KEY) ?? "{}"));
-const gameSetKey = (acc: BeanfunAccount) => acc.gameAccounts.map(g => g.sid).sort().join("|");
-
-function avatarColor(acc: BeanfunAccount) {
-  const picked = avatarMemory.value[gameSetKey(acc)];
-  if (AVATAR_COLORS.includes(picked)) return picked;
+function avatarColor(id: string) {
   let h = 0;
-  for (let i = 0; i < acc.id.length; i++) h = (h * 31 + acc.id.charCodeAt(i)) & 0xffff;
-  return AVATAR_COLORS[h % AVATAR_COLORS.length];
-}
-
-function setAvatarColor(accountId: string, color: string) {
-  const acc = store.accounts.find(a => a.id === accountId);
-  closeContextMenu();
-  if (!acc) return;
-  avatarMemory.value = { ...avatarMemory.value, [gameSetKey(acc)]: color };
-  localStorage.setItem(AVATAR_MEMORY_KEY, JSON.stringify(avatarMemory.value));
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) & 0xffff;
+  const palette = AVATAR_COLORS[theme.value];
+  return palette[h % palette.length];
 }
 
 defineEmits<{ addAccount: []; reauth: [string] }>();
 
 const store = useAccountsStore();
-
-// 安全模式「忘記全部」會把帳號跟記憶一起清掉；帳號清空時重讀一次，免得舊顏色還留在畫面這邊
-watch(() => store.accounts.length === 0, (empty) => {
-  if (empty) avatarMemory.value = JSON.parse(localStorage.getItem(AVATAR_MEMORY_KEY) ?? "{}");
-});
 const expanded = ref<Set<string>>(new Set());
 
 // accountId 是 null＝在帳號以外的地方按的右鍵，選單裡只有「進入安全模式」。
@@ -55,7 +43,7 @@ const canQuickLock = computed(() => quickLock.value && hasPin.value);
 const menuStyle = computed(() => {
   if (!contextMenu.value) return {};
   const { x, y, accountId } = contextMenu.value;
-  return accountId !== null ? contextMenuStyle(x, y, 4, 2) : contextMenuStyle(x, y, 1);
+  return accountId !== null ? contextMenuStyle(x, y, 2, 1) : contextMenuStyle(x, y, 1);
 });
 
 function openContextMenu(e: MouseEvent, accountId: string) {
@@ -684,7 +672,7 @@ function cleanError(msg: string): string {
         <!-- 頭像就是開啟帳號瀏覽器的按鈕；hover 才浮出地球圖示，平時保持頭像原貌 -->
         <button class="av" :disabled="!acc.token || openingBrowser.has(acc.id)"
           :data-tip="acc.token ? '開啟帳號瀏覽器' : '已斷線，請重新登入'"
-          :style="{ background: avatarColor(acc) }"
+          :style="{ background: avatarColor(acc.id) }"
           @click.stop="openBrowser(acc)">
           <img src="/avatar.png" class="av-icon" />
           <span v-if="openingBrowser.has(acc.id)" class="av-overlay busy">
@@ -861,14 +849,6 @@ function cleanError(msg: string): string {
             重新命名
           </button>
           <div class="ctx-sep"></div>
-          <div class="ctx-caption">頭像底色</div>
-          <div class="ctx-swatches">
-            <button v-for="c in AVATAR_COLORS" :key="c" class="ctx-swatch"
-              :class="{ on: avatarColor(store.accounts.find(a => a.id === contextMenu!.accountId)!) === c }"
-              :style="{ background: c }"
-              @click="setAvatarColor(contextMenu.accountId, c)"></button>
-          </div>
-          <div class="ctx-sep"></div>
           <button class="ctx-item danger" @click="deleteAccount(contextMenu.accountId)">
             帳號登出
           </button>
@@ -1017,19 +997,6 @@ function cleanError(msg: string): string {
   width: 100%; height: 100%; object-fit: cover;
 }
 
-.ctx-caption {
-  padding: 7px 10px 0; font-size: 12px; line-height: 17px; color: var(--text3);
-}
-.ctx-swatches {
-  display: flex; gap: 3px; padding: 4px 10px 7px;
-}
-.ctx-swatch {
-  width: 16px; height: 16px; flex: none; padding: 0;
-  border: none; border-radius: 50%;
-  transition: transform 0.12s;
-}
-.ctx-swatch:hover { transform: scale(1.15); }
-.ctx-swatch.on { box-shadow: 0 0 0 2px var(--ctx-menu-bg), 0 0 0 3.5px var(--text2); }
 
 /* 蓋在頭像上的地球圖示：只在 hover 浮出，讓頭像平時維持原本的樣子 */
 .av-overlay {

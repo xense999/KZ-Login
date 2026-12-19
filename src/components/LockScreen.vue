@@ -11,7 +11,7 @@ const store = useAccountsStore();
 
 // 各頁記在這台電腦上的帳號資訊（別名、子帳號名稱與順序、上次用的 GamaPass 帳號）。
 // 重設時一起清：留著等於把帳號名單留給按下重設的人。
-const ACCOUNT_MEMORY_KEYS = ["kusei:alias_memory", "kusei:name_memory", "kusei:suborder_memory", "kusei:gamapass_last", "kusei:avatar_memory"];
+const ACCOUNT_MEMORY_KEYS = ["kusei:alias_memory", "kusei:name_memory", "kusei:suborder_memory", "kusei:gamapass_last"];
 
 const pin = ref("");
 const error = ref("");
