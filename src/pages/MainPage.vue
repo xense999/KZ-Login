@@ -13,12 +13,12 @@ import { useSafeMode } from "../composables/useSafeMode";
 import ExportProgress from "../components/ExportProgress.vue";
 import { useTheme, type Theme } from "../composables/useTheme";
 
-// 頭像底色：六個色系（藍、綠、紫、玫瑰粉、青、珊瑚紅），亮色壓深一點、暗色調亮一點，
-// 在各自的卡片上都看得清楚。避開黃、橘、米色——兔子本身是奶油黃，會糊在一起。
+// 頭像底色：「偏藍：深海」——青藍到靛藍六階，深淺交錯讓相鄰的帳號分得開（使用者從幾組冷調裡選的）。
+// 亮色壓深一點、暗色調亮一點，在各自的卡片上都看得清楚；兔子本身是奶油黃，冷色底最襯。
 // 照帳號 id 分配第幾個，所以切換主題時同一個帳號換成同色系的另一個深淺
 const AVATAR_COLORS: Record<Theme, string[]> = {
-  neutral: ["hsl(218 30% 52%)", "hsl(155 22% 45%)", "hsl(260 22% 57%)", "hsl(340 26% 55%)", "hsl(188 26% 45%)", "hsl(8 30% 56%)"],
-  dark: ["hsl(215 36% 68%)", "hsl(155 22% 62%)", "hsl(258 28% 72%)", "hsl(340 32% 70%)", "hsl(188 26% 60%)", "hsl(10 36% 68%)"],
+  neutral: ["hsl(188 28% 46%)", "hsl(200 28% 58%)", "hsl(212 28% 46%)", "hsl(224 28% 58%)", "hsl(236 28% 46%)", "hsl(248 28% 58%)"],
+  dark: ["hsl(188 34% 62%)", "hsl(200 34% 74%)", "hsl(212 34% 62%)", "hsl(224 34% 74%)", "hsl(236 34% 62%)", "hsl(248 34% 74%)"],
 };
 const { theme } = useTheme();
 
