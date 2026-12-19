@@ -587,8 +587,7 @@ async function copyOtp(account: BeanfunAccount, game: { sn: string; sid: string;
 }
 
 const autoLogging = ref<Set<string>>(new Set());
-// value is the smart_launch outcome: "filled" (typed into a running game) or
-// "launched" (started via GGM).
+// Rows that just launched the game via GGM ("launched"), showing the inline hint for a few seconds.
 const sentMap = ref<Record<string, string>>({});
 
 async function autoLogin(account: BeanfunAccount, game: { sn: string; sid: string; sname: string }) {
@@ -605,6 +604,11 @@ async function autoLogin(account: BeanfunAccount, game: { sn: string; sid: strin
       loginArea: gameResolution.value,
     });
     store.markUsed(game.sn);
+    // Filling a running game is shown as a floating toast; only a fresh launch keeps the inline hint.
+    if (outcome === "filled") {
+      toast("已填入此帳號的帳密");
+      return;
+    }
     sentMap.value[game.sn] = outcome;
     setTimeout(() => delete sentMap.value[game.sn], 4000);
   } catch (e: unknown) {
@@ -834,7 +838,7 @@ function cleanError(msg: string): string {
             {{ errorMap[game.sn] === "SESSION_EXPIRED" ? "登入已失效，請重新掃描" : errorMap[game.sn] }}
           </div>
           <div v-else-if="sentMap[game.sn]" class="sent-row">
-            {{ sentMap[game.sn] === 'filled' ? '已填入此帳號的帳密' : '已啟動遊戲，請稍候' }}
+            已啟動遊戲，請稍候
           </div>
         </div>
       </div>
