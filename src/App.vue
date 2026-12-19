@@ -363,6 +363,9 @@ function onAccountSaved() {
 
 .settings-btn {
   margin-right: auto;
+  /* 圓形：跟設定頁主題那排的圓鈕同一個語彙；.wbtn 是 26×22，要先補成正方形 */
+  height: 26px;
+  border-radius: 50%;
   color: var(--text3);
 }
 .settings-btn:hover { background: var(--glass-hover); color: var(--text2); }
