@@ -78,12 +78,12 @@
 /* ── 暗色主題 ── 久世管理器訂閱深色（海軍藍＋天藍強調色）*/
 :root[data-theme="dark"] {
   --bg:       #182132;
-  --surface:  #222d45;
+  --surface:  #25314c;
   --surface2: #1d273b;
   --surface3: #2a3651;
   /* 底部按鈕列、程式內小視窗：暗色維持原本的做法，分別跟頁面、卡片同色 */
   --bar:      #182132;
-  --float:    #222d45;
+  --float:    #25314c;
   /* 凹槽：開關、切換鈕、下拉選單共用同一個底與內框 */
   --trough:      color-mix(in srgb, var(--text) 2%, transparent);
   --trough-ring: inset 0 0 0 1px color-mix(in srgb, var(--text) 8%, transparent),
