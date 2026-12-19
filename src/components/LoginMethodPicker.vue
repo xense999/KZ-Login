@@ -51,7 +51,6 @@ const METHODS: { mode: LoginMethod; label: string }[] = [
 .scrim {
   position: absolute; inset: 0;
   background: rgb(10 15 25 / 0.22);
-  backdrop-filter: blur(6px);
 }
 
 /* Panel uses the bottom bar's colour; tiles reuse .btn-ghost (others) and .btn-solid (current). */
