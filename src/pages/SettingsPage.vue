@@ -567,7 +567,8 @@ async function supportAuthor() {
 .scroll-area {
   flex: 1;
   overflow-y: auto;
-  padding: 22px 16px 12px;
+  /* 跟主畫面 .scroll 同一個起點（上 16、左右 14），左右也對齊底部按鈕列 */
+  padding: 16px 14px 12px;
   display: flex;
   flex-direction: column;
   gap: 12px;

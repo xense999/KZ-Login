@@ -934,6 +934,7 @@ function cleanError(msg: string): string {
 }
 
 .scroll {
+  /* 上 16、左右 14：設定頁 .scroll-area 跟這裡同一個起點，改要一起改 */
   padding: 16px 14px 8px;
   display: flex;
   flex-direction: column;
