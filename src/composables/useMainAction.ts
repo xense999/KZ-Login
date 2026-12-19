@@ -5,7 +5,7 @@ const KEY = "kusei:main_action";
 export type MainAction = "proxy" | "game";
 
 const current = ref<MainAction>(
-  localStorage.getItem(KEY) === "game" ? "game" : "proxy"
+  localStorage.getItem(KEY) === "proxy" ? "proxy" : "game"
 );
 
 export function useMainAction() {
