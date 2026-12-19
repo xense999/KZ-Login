@@ -587,14 +587,11 @@ async function copyOtp(account: BeanfunAccount, game: { sn: string; sid: string;
 }
 
 const autoLogging = ref<Set<string>>(new Set());
-// Rows that just launched the game via GGM ("launched"), showing the inline hint for a few seconds.
-const sentMap = ref<Record<string, string>>({});
 
 async function autoLogin(account: BeanfunAccount, game: { sn: string; sid: string; sname: string }) {
   if (!account.token) return;
   autoLogging.value.add(game.sn);
   errorMap.value[game.sn] = "";
-  delete sentMap.value[game.sn];
   try {
     const outcome = await invoke<string>('smart_launch', {
       token: account.token,
@@ -604,13 +601,7 @@ async function autoLogin(account: BeanfunAccount, game: { sn: string; sid: strin
       loginArea: gameResolution.value,
     });
     store.markUsed(game.sn);
-    // Filling a running game is shown as a floating toast; only a fresh launch keeps the inline hint.
-    if (outcome === "filled") {
-      toast("已填入此帳號的帳密");
-      return;
-    }
-    sentMap.value[game.sn] = outcome;
-    setTimeout(() => delete sentMap.value[game.sn], 4000);
+    toast(outcome === "filled" ? "已填入此帳號的帳密" : "已啟動遊戲，請稍候");
   } catch (e: unknown) {
     const raw = e instanceof Error ? e.message : String(e);
     const msg = cleanError(raw);
@@ -836,9 +827,6 @@ function cleanError(msg: string): string {
                「說已失效、右上角卻還是綠點」這種自相矛盾的畫面 -->
           <div v-if="errorMap[game.sn]" class="err-row">
             {{ errorMap[game.sn] === "SESSION_EXPIRED" ? "登入已失效，請重新掃描" : errorMap[game.sn] }}
-          </div>
-          <div v-else-if="sentMap[game.sn]" class="sent-row">
-            已啟動遊戲，請稍候
           </div>
         </div>
       </div>
@@ -1135,9 +1123,6 @@ function cleanError(msg: string): string {
 
 
 .err-row  { font-size: 11px; color: var(--warn);  padding: 5px 13px 7px 20px; }
-/* The row above already leaves 9px under its buttons, so the hint takes less on top than below:
-   that centres the text between the buttons and the divider (measured, it sat 4px low). */
-.sent-row { font-size: 11px; color: var(--text3); padding: 1px 13px 11px 20px; font-variant-numeric: tabular-nums; }
 
 /* Bottom bar buttons */
 .btn-add {
