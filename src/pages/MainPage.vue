@@ -1122,7 +1122,9 @@ function cleanError(msg: string): string {
 .btn-pill.auto-btn { min-width: 32px; padding: 5px 8px; }
 
 
-.err-row  { font-size: 11px; color: var(--warn);  padding: 5px 13px 7px 20px; }
+/* The row above already leaves 9px under its buttons, so the message takes less on top than below:
+   that centres it between the buttons and the divider (measured, it sat 4px low). */
+.err-row  { font-size: 11px; color: var(--warn);  padding: 1px 13px 11px 20px; }
 
 /* Bottom bar buttons */
 .btn-add {
